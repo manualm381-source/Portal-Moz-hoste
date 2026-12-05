@@ -10,6 +10,7 @@ try{db=JSON.parse(fs.readFileSync(DBF))}catch{}
 const save=()=>fs.writeFileSync(DBF,JSON.stringify(db));
 db.settings=db.settings||{};
 for(const[k,v]of Object.entries(db.settings.plans||{}))if(PLANS[k]&&k!=='owner')Object.assign(PLANS[k],v);
+const supportNo=()=>db.settings.support!==undefined?db.settings.support:'258857449489';
 const payInfo=()=>db.settings.pay!==undefined?db.settings.pay:(E.PAY_INFO||'M-Pesa: 857449489 — HELIO');
 const log=(m)=>{db.logs.unshift({t:Date.now(),m});db.logs=db.logs.slice(0,200);save()};
 const BUDGET=+(E.MEM_BUDGET_MB||400);
@@ -54,7 +55,7 @@ app.use((q,r,n)=>{r.set({'X-Content-Type-Options':'nosniff','X-Frame-Options':'D
 const page=(t,b)=>`<meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>${t}</title><body style="font:16px/1.6 system-ui;background:#0a0f1e;color:#eef2ff;max-width:700px;margin:auto;padding:20px"><h1>${t}</h1>${b}<p><a style="color:#60a5fa" href="/">← Voltar</a></p>`;
 app.get('/termos',(q,r)=>r.send(page('Termos de Uso — PORTAL MOZ HOST',`<ol><li><b>Serviço.</b> Hospedagem de bots por planos de 1, 7, 15 e 30 dias. O plano pago ativa depois de o dono confirmar o comprovativo.</li><li><b>Pagamento.</b> Transferência em Metical (MT). Planos ativados não são reembolsáveis, salvo falha do serviço.</li><li><b>Uso permitido.</b> É proibido hospedar spam, burlas, malware, ataques, conteúdo ilegal ou que viole direitos de terceiros.</li><li><b>Responsabilidade.</b> O conteúdo e o funcionamento do bot são do cliente.</li><li><b>Suspensão.</b> Servidores que abusem de recursos ou violem estas regras podem ser parados ou apagados sem aviso.</li><li><b>Expiração e inatividade.</b> Quando o plano acaba o servidor desliga. Contas sem uso durante 15 dias são apagadas com todos os ficheiros.</li><li><b>Disponibilidade.</b> Fazemos o possível para manter os bots online, sem garantia de 100%. Os bots podem reiniciar para libertar memória.</li><li><b>Alterações.</b> Estes termos podem mudar; continuar a usar o serviço significa aceitar.</li></ol>`)));
 app.get('/privacidade',(q,r)=>r.send(page('Política de Privacidade — PORTAL MOZ HOST',`<ul><li><b>Dados guardados:</b> número de telefone ou email, senha (guardada cifrada), ficheiros do bot, logs do bot, comprovativos de pagamento e datas de acesso.</li><li><b>Para quê:</b> criar a conta, ligar os bots, confirmar pagamentos e dar suporte.</li><li><b>Partilha:</b> não vendemos nem partilhamos os teus dados. Só o dono do portal vê comprovativos e a lista de servidores.</li><li><b>Eliminação:</b> contas inativas há 15 dias são apagadas automaticamente. Podes pedir a eliminação ao dono a qualquer momento.</li><li><b>Segurança:</b> senhas cifradas, sessões assinadas e limite de tentativas de entrada. Nenhum sistema é 100% seguro; não ponhas dados sensíveis nos bots.</li></ul>`)));
-app.get('/health',(q,r)=>r.send('ok')); // use no UptimeRobot a cada 5 min no Render grátis
+app.get('/health',(q,r)=>r.send('ok v7')); // use no UptimeRobot a cada 5 min no Render grátis
 // proxy HTTP de cada servidor: /s/:id/*
 app.use('/c/:slug/:name',(req,res)=>{const u=db.users.find(x=>x.slug===req.params.slug),uid=req.params.slug==='dono'?'owner':u&&u.id;proxy(uid&&db.servers.find(x=>x.uid===uid&&x.name===req.params.name),req,res)});
 app.get('/c/:slug',(req,res)=>{const u=db.users.find(x=>x.slug===req.params.slug);if(!u)return res.sendStatus(404);
@@ -65,18 +66,20 @@ function proxy(s,req,res){
  const pr=http.request({host:'127.0.0.1',port:s.port,path:req.url||'/',method:req.method,headers:req.headers},r=>{res.writeHead(r.statusCode,r.headers);r.pipe(res)});
  pr.on('error',()=>res.status(502).send('Bot sem resposta'));req.pipe(pr);
 }
-app.use(express.json({limit:'10mb'}));app.get('/',(q,r,n)=>{const f=path.join(__dirname,'index.html');fs.existsSync(f)?r.sendFile(f):n()});
+app.use(express.json({limit:'10mb'}));// há 2 index.html (raiz e public): usa sempre o de versão mais nova (marcador <!--v:N-->)
+const pickIndex=()=>{const a=path.join(__dirname,'index-v7.html'),b=path.join(__dirname,'public','index.html'),v=f=>{try{const m=fs.readFileSync(f,'utf8').match(/<!--v:(\d+)-->/);return m?+m[1]:0}catch{return -1}};return v(b)>v(a)?b:a};
+app.get('/',(q,r,n)=>{const f=pickIndex();if(!fs.existsSync(f))return n();r.set('Cache-Control','no-store');r.sendFile(f)});
 app.use(express.static(path.join(__dirname,'public')));
 const up=multer({dest:TMP,limits:{fileSize:(+E.MAX_ZIP_MB||100)*1024*1024}});
-const auth=(req,res,next)=>{const u=verify((req.headers.authorization||'').slice(7));if(!u)return res.status(401).json({e:'Sessão inválida'});req.uid=u;const x=db.users.find(y=>y.id===u);if(x)x.seen=Date.now();next()};
+const auth=(req,res,next)=>{const u=verify((req.headers.authorization||'').slice(7));if(!u)return res.status(401).json({e:'Sessão inválida'});req.uid=u;const x=db.users.find(y=>y.id===u);if(u!=='owner'&&!x)return res.status(401).json({e:'Sessão expirada. Entre outra vez.'});if(x)x.seen=Date.now();next()};
 const owner=(req,res,next)=>auth(req,res,()=>req.uid==='owner'?next():res.status(403).json({e:'Só o dono'}));
 const pub=s=>({id:s.id,name:s.name,plan:s.plan,planName:PLANS[s.plan].name,ram:PLANS[s.plan].ram,mode:s.mode,expires:s.expires,active:s.expires>Date.now(),now:Date.now(),envText:Object.entries(s.env||{}).map(([k,v])=>k+'='+v).join('\n'),online:Provider.running(s),crashed:(s.fails||0)>=5&&!Provider.running(s),url:urlOf(s),port:s.port,hasBot:fs.existsSync(path.join(BOTS,s.id))});
 const mine=(req,res)=>{const s=db.servers.find(x=>x.id===req.params.id&&(x.uid===req.uid||req.uid==='owner'));if(!s)res.status(404).json({e:'Servidor não encontrado'});return s};
-app.get('/api/config',(q,r)=>r.json({google:E.GOOGLE_CLIENT_ID||null,pay:payInfo()}));
+app.get('/api/config',(q,r)=>r.json({google:E.GOOGLE_CLIENT_ID||null,pay:payInfo(),support:supportNo(),phone:db.settings.phoneLogin!==false}));
 app.post('/api/google',async(req,res)=>{try{ // login Google: valida o token e confere o Client ID
  const j=await fetch('https://oauth2.googleapis.com/tokeninfo?id_token='+encodeURIComponent(req.body.credential)).then(r=>r.json());
  if(!E.GOOGLE_CLIENT_ID||j.aud!==E.GOOGLE_CLIENT_ID||String(j.email_verified)!=='true')return res.status(401).json({e:'Login Google inválido'});
- const u=db.users.find(x=>x.email===j.email)||newUser({email:j.email});u.seen=Date.now();save();res.json({token:sign(u.id)})}catch{res.status(500).json({e:'Falha no Google'})}});
+ const u=db.users.find(x=>x.email===j.email)||newUser({email:j.email});u.seen=Date.now();save();res.json({token:sign(u.id),who:j.email})}catch{res.status(500).json({e:'Falha no Google'})}});
 app.get('/api/owner/backup',(req,res,next)=>owner(req,res,()=>res.json(db))); // guarde cópia no Render grátis
 app.post('/api/owner/users/:slug/reset',owner,(req,res)=>{const u=db.users.find(x=>x.slug===req.params.slug);if(!u)return res.sendStatus(404);u.reset={code:String(crypto.randomInt(100000,999999)),exp:Date.now()+18e5};save();res.json({code:u.reset.code})});
 app.post('/api/reset',limit,(req,res)=>{const{phone,code,password}=req.body,u=db.users.find(x=>x.phone===String(phone||'').replace(/\s/g,''));
@@ -88,7 +91,8 @@ app.post('/api/owner/users/:slug/delete',owner,(req,res)=>{const u=db.users.find
 app.post('/api/owner/servers/:id/extend',owner,(req,res)=>{const s=db.servers.find(x=>x.id===req.params.id);if(!s)return res.sendStatus(404);
  const d=Math.min(Math.max(+req.body.days||0,0),365);s.expires=Math.max(s.expires,Date.now())+d*864e5;log(`+${d} dias em ${s.name}`);res.json({ok:true})});
 app.get('/api/plans',(q,r)=>r.json(Object.fromEntries(Object.entries(PLANS).filter(([k])=>k!=='owner'))));
-app.post('/api/login',limit,(req,res)=>{ // entra com número + senha; cria conta se não existir
+app.post('/api/login',limit,(req,res)=>{
+ if(db.settings.phoneLogin===false)return res.status(403).json({e:'Entrada por número desligada. Use o Google.'}); // entra com número + senha; cria conta se não existir
  const phone=String(req.body.phone||'').replace(/\s/g,''),pw=String(req.body.password||'');
  if(!/^\+?\d{9,13}$/.test(phone)||pw.length<6)return res.status(400).json({e:'Número válido e senha com 6+ caracteres'});
  let u=db.users.find(x=>x.phone===phone);
@@ -101,15 +105,17 @@ app.post('/api/owner/login',limit,(req,res)=>{
  if(E.OWNER_USER&&eq(String(user||'').trim().toLowerCase(),String(E.OWNER_USER).toLowerCase())&&eq(pass,E.OWNER_PASS)&&eq(pin,E.OWNER_PIN))return res.json({token:sign('owner')});
  res.status(401).json({e:'Dados do dono incorretos'});
 });
+app.get('/api/payments',auth,(req,res)=>res.json(db.payments.filter(p=>p.uid===req.uid).sort((a,b)=>b.t-a.t).slice(0,50).map(p=>({id:p.id,server:(db.servers.find(s=>s.id===p.sid)||{}).name,plan:p.plan,amount:p.amount,status:p.status,t:p.t}))));
 app.get('/api/servers',auth,(req,res)=>res.json(db.servers.filter(s=>s.uid===req.uid).map(pub)));
 app.post('/api/servers',auth,(req,res)=>{
- const{name,plan,mode}=req.body,u=db.users.find(x=>x.id===req.uid);
+ let{name,plan}=req.body;const u=db.users.find(x=>x.id===req.uid);
+ name=String(name||'').trim().toLowerCase().replace(/[^a-z0-9-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,30)||'bot-'+crypto.randomBytes(2).toString('hex');if(name.length<3)name+='-bot';
  if(!/^[a-z0-9-]{3,30}$/.test(name||''))return res.status(400).json({e:'Nome: 3-30 letras minúsculas, números ou hífen'});
  if(!PLANS[plan]||plan==='owner')return res.status(400).json({e:'Plano inválido'});
  if(E.MAX_SERVERS&&db.servers.filter(x=>x.uid===u.id).length>=+E.MAX_SERVERS)return res.status(400).json({e:'Limite de servidores por conta atingido'});
  if(db.servers.some(x=>x.uid===u.id&&x.name===name))return res.status(400).json({e:'Já tens um servidor com esse nome'});
  if(plan==='trial'&&u.trialUsed)return res.status(400).json({e:'Teste grátis já usado'});
- const s={id:id(),uid:u.id,name,plan,mode:mode==='manual'?'manual':'auto',port:(()=>{let p=20000;while(db.servers.some(x=>x.port===p))p++;return p})(),expires:0,created:Date.now()};
+ const s={id:id(),uid:u.id,name,plan,mode:'auto',port:(()=>{let p=20000;while(db.servers.some(x=>x.port===p))p++;return p})(),expires:0,created:Date.now()};
  if(plan==='trial'){s.expires=Date.now()+864e5;u.trialUsed=true}
  db.servers.push(s);save();res.json(pub(s));
 });
@@ -158,6 +164,25 @@ app.post('/api/servers/:id/files/delete',auth,(req,res)=>{const s=mine(req,res);
  for(const p of(Array.isArray(req.body.paths)?req.body.paths:[]).slice(0,200)){const t=safe(s,p,true);if(t&&t!==dir)try{fs.rmSync(t,{recursive:true,force:true})}catch{}}res.json({ok:true})});
 app.post('/api/servers/:id/files/clear',auth,(req,res)=>{const s=mine(req,res);if(!s)return;const dir=path.join(BOTS,s.id);Provider.stop(s);
  try{for(const f of fs.readdirSync(dir))if(f!=='.bot.log')fs.rmSync(path.join(dir,f),{recursive:true,force:true})}catch{}res.json({ok:true})});
+app.get('/api/servers/:id/download',auth,(req,res)=>{const s=mine(req,res);if(!s)return; // o cliente (e o dono) pode sempre baixar os ficheiros
+ const t=safe(s,req.query.path||'');if(!t)return res.status(404).json({e:'Não encontrado'});let st;try{st=fs.statSync(t)}catch{return res.status(404).json({e:'Não encontrado'})}
+ if(st.isFile())return res.download(t,path.basename(t));
+ const z=new AdmZip(),SKIP=new Set(['node_modules','.bot.log','.npm','.cache']);let total=0;
+ const walk=(d,rel)=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){if(SKIP.has(e.name)||e.isSymbolicLink())continue;const p=path.join(d,e.name),r=rel?rel+'/'+e.name:e.name;
+  if(e.isDirectory())walk(p,r);else{const b=fs.readFileSync(p);total+=b.length;if(total>150*1048576)throw Error('Demasiado grande para um só ZIP (máx. 150 MB sem node_modules). Baixe por partes.');z.addFile(r,b)}}};
+ try{walk(t,'');res.set({'Content-Type':'application/zip','Content-Disposition':`attachment; filename="${s.name}-backup.zip"`});res.send(z.toBuffer())}catch(x){res.status(400).json({e:x.message})}});
+app.get('/api/servers/:id/file',auth,(req,res)=>{const s=mine(req,res);if(!s)return;const t=safe(s,req.query.path);if(!t||t===path.join(BOTS,s.id))return res.status(404).json({e:'Não encontrado'});
+ try{const st=fs.statSync(t);if(!st.isFile()||st.size>1048576)return res.status(400).json({e:'Só ficheiros de texto até 1 MB'});const b=fs.readFileSync(t);if(b.includes(0))return res.status(400).json({e:'Ficheiro binário: não dá para editar'});res.json({content:b.toString('utf8')})}catch{res.status(404).json({e:'Não encontrado'})}});
+app.post('/api/servers/:id/file',auth,(req,res)=>{const s=mine(req,res);if(!s)return;const t=safe(s,req.body.path,true),c=req.body.content;
+ if(!t||t===path.join(BOTS,s.id)||typeof c!=='string'||c.length>1048576)return res.status(400).json({e:'Pedido inválido'});
+ try{let ex=false;try{ex=fs.lstatSync(t)}catch{}if(ex&&(ex.isSymbolicLink()||!ex.isFile()))return res.status(400).json({e:'Não é um ficheiro normal'});fs.mkdirSync(path.dirname(t),{recursive:true});fs.writeFileSync(t,c);res.json({ok:true})}catch(x){res.status(400).json({e:x.message})}});
+// dono: baixar tudo, em streaming (sem limite de tamanho)
+const tarOut=(res,args,name)=>{res.set({'Content-Type':'application/gzip','Content-Disposition':`attachment; filename="${name}"`});const t=spawn('tar',['czf','-',...args]);t.stdout.pipe(res);t.stderr.on('data',()=>{});t.on('error',()=>res.end());res.on('close',()=>{try{t.kill()}catch{}})};
+app.get('/api/owner/download/:id',(req,res)=>{if(verify(req.query.t)!=='owner')return res.sendStatus(401);if(!/^[a-f0-9]+$/.test(req.params.id))return res.sendStatus(400);
+ const s=db.servers.find(x=>x.id===req.params.id),dir=path.join(BOTS,req.params.id);if(!s||!fs.existsSync(dir))return res.status(404).send('Sem ficheiros');
+ tarOut(res,[...(req.query.full==='1'?[]:['--exclude=./node_modules']),'-C',dir,'.'],`${s.name}-completo.tar.gz`)});
+app.get('/api/owner/download-all',(req,res)=>{if(verify(req.query.t)!=='owner')return res.sendStatus(401);
+ save();tarOut(res,['--exclude=node_modules','-C',DATA,'bots','db.json'],`portal-tudo-${new Date().toISOString().slice(0,10)}.tar.gz`)});
 app.get('/api/servers/:id/logs',auth,(req,res)=>{const s=mine(req,res);if(!s)return;
  try{res.type('text').send(fs.readFileSync(path.join(BOTS,s.id,'.bot.log'),'utf8').slice(-20000))}catch{res.type('text').send('Sem logs ainda')}});
 // ---- painel do dono
@@ -172,12 +197,14 @@ app.post('/api/owner/servers',owner,(req,res)=>{const{name,mode}=req.body,mine=d
  if(!/^[a-z0-9-]{3,30}$/.test(name||''))return res.status(400).json({e:'Nome: 3-30 letras minúsculas, números ou hífen'});
  if(mine.some(x=>x.name===name))return res.status(400).json({e:'Esse nome já existe'});
  let port=20000;while(db.servers.some(x=>x.port===port))port++;
- const s={id:id(),uid:'owner',name,plan:'owner',mode:mode==='manual'?'manual':'auto',port,expires:4e12,created:Date.now()};db.servers.push(s);save();res.json(pub(s))});
-app.get('/api/owner/settings',owner,(q,r)=>r.json({plans:Object.fromEntries(Object.entries(PLANS).filter(([k])=>k!=='owner')),pay:payInfo()}));
+ const s={id:id(),uid:'owner',name,plan:'owner',mode:'auto',port,expires:4e12,created:Date.now()};db.servers.push(s);save();res.json(pub(s))});
+app.get('/api/owner/settings',owner,(q,r)=>r.json({plans:Object.fromEntries(Object.entries(PLANS).filter(([k])=>k!=='owner')),pay:payInfo(),support:supportNo(),phoneLogin:db.settings.phoneLogin!==false}));
 app.post('/api/owner/settings',owner,(req,res)=>{const b=req.body,out={};
+ if(typeof b.phoneLogin==='boolean'){if(!b.phoneLogin&&!E.GOOGLE_CLIENT_ID)return res.status(400).json({e:'Configure o Google primeiro (GOOGLE_CLIENT_ID), senão ninguém consegue entrar.'});db.settings.phoneLogin=b.phoneLogin}
  for(const[k,v]of Object.entries(b.plans||{})){if(!PLANS[k]||k==='owner')continue;
   out[k]={name:String(v.name||PLANS[k].name).slice(0,30),days:Math.min(Math.max(+v.days||PLANS[k].days,1),365),price:k==='trial'?0:Math.max(+v.price||0,0),ram:Math.min(Math.max(+v.ram||PLANS[k].ram,64),8192)}}
  Object.keys(out).forEach(k=>Object.assign(PLANS[k],out[k]));db.settings.plans={...(db.settings.plans||{}),...out};
+ if(typeof b.support==='string')db.settings.support=b.support.replace(/\D/g,'').slice(0,15);
  if(typeof b.pay==='string')db.settings.pay=b.pay.slice(0,500);log('Dono alterou planos/pagamento');save();res.json({ok:true})});
 app.post('/api/owner/restore',owner,(req,res)=>{const d=req.body.db; // migrar Render -> Oracle
  if(!d||!Array.isArray(d.users)||!Array.isArray(d.servers))return res.status(400).json({e:'Backup inválido'});
@@ -211,6 +238,7 @@ const purge=()=>{const lim=Date.now()-15*864e5;db.users.filter(u=>(u.seen||u.cre
 purge();setInterval(purge,6*36e5);setInterval(()=>db.servers.forEach(s=>{try{const f=path.join(BOTS,s.id,'.bot.log');if(fs.statSync(f).size>5e6)fs.truncateSync(f)}catch{}}),36e5);setInterval(save,3e5);
 // ---- expiração + religar após reinício
 setInterval(()=>db.servers.forEach(s=>{if(s.expires<=Date.now()&&Provider.running(s)){Provider.stop(s);log('Expirou: '+s.name)}}),60000);
+app.use((err,req,res,next)=>{console.error(err);res.status(500).json({e:'Erro no servidor: '+(err.message||'desconhecido')})});
 const srv=app.listen(E.PORT||3000,()=>{console.log('PORTAL MOZ HOST ativo');
  db.servers.filter(s=>s.desired&&s.expires>Date.now()).forEach((s,i)=>setTimeout(()=>{try{Provider.start(s)}catch(x){log('Falha ao arrancar '+s.name+': '+x.message)}},i*3000))});
 ['SIGTERM','SIGINT'].forEach(g=>process.on(g,()=>{Object.values(procs).forEach(p=>{try{process.kill(-p.pid,'SIGKILL')}catch{}});save();process.exit(0)}));
