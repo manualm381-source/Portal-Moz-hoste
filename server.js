@@ -1,5 +1,5 @@
 // PORTAL MOZ HOST — hospedagem de bots. Provider "local" corre no Render e na VPS Oracle sem mudar código.
-const express=require('express'),multer=require('multer'),AdmZip=require('adm-zip'),fs=require('fs'),path=require('path'),crypto=require('crypto'),os=require('os'),http=require('http'),{spawn,execFile}=require('child_process');
+const express=require('express'),multer=require('multer'),AdmZip=require('adm-zip'),fs=require('fs'),path=require('path'),crypto=require('crypto'),os=require('os'),net=require('net'),http=require('http'),{spawn,execFile}=require('child_process');
 const E=process.env,DATA=E.DATA_DIR||path.join(__dirname,'data'),BOTS=path.join(DATA,'bots'),PROOFS=path.join(DATA,'proofs'),TMP=path.join(DATA,'tmp');
 [BOTS,PROOFS,TMP].forEach(d=>fs.mkdirSync(d,{recursive:true}));
 const SECRET=E.SECRET||crypto.randomBytes(32).toString('hex'),BASE=E.BASE_URL||'';
@@ -27,16 +27,22 @@ const Local={
  running:s=>!!procs[s.id],
  start(s){
   if(procs[s.id])return;const used=db.servers.filter(x=>procs[x.id]).reduce((a,x)=>a+PLANS[x.plan].ram,0);if(s.plan!=='owner'&&used+PLANS[s.plan].ram>BUDGET)throw Error('Servidor cheio de momento. Tente mais tarde.');const dir=path.join(BOTS,s.id);if(!fs.existsSync(dir))throw Error('Faça upload do ZIP do bot primeiro');
-  const sh=(c)=>spawn('sh',['-c',c],{cwd:dir,env:{PATH:process.env.PATH,HOME:dir,LANG:'C.UTF-8',PORT:String(s.port),SERVER_URL:urlOf(s),NODE_OPTIONS:PLANS[s.plan].ram?'--max-old-space-size='+PLANS[s.plan].ram:''},detached:true});
+  const sh=(c)=>spawn('sh',['-c',c],{cwd:dir,env:{...(s.env||{}),PATH:process.env.PATH,HOME:dir,LANG:'C.UTF-8',PORT:String(s.port),SERVER_URL:urlOf(s),PUBLIC_URL:urlOf(s),NODE_OPTIONS:PLANS[s.plan].ram?'--max-old-space-size='+PLANS[s.plan].ram:''},detached:true});
   const has=f=>fs.existsSync(path.join(dir,f));
-  const cmd=has('package.json')?(has('node_modules')?'':'npm install --omit=dev && ')+'npm start':has('main.py')?(has('requirements.txt')?'pip install -r requirements.txt && ':'')+'python3 main.py':has('index.js')?'node index.js':null;
+  let cmd=null; // deteta sozinho como instalar e arrancar o bot
+  if(has('package.json')){let pj={};try{pj=JSON.parse(fs.readFileSync(path.join(dir,'package.json'),'utf8'))}catch{}
+   const run=pj.scripts&&pj.scripts.start?'npm start':pj.main&&/^[\w./-]+$/.test(pj.main)&&has(pj.main)?'node '+pj.main:has('index.js')?'node index.js':has('server.js')?'node server.js':has('bot.js')?'node bot.js':null;
+   if(run)cmd='(test node_modules -nt package.json || npm install --omit=dev --no-audit --no-fund) && '+run}
+  else{const py=['main.py','bot.py','app.py'].find(has);if(py)cmd=(has('requirements.txt')?'(pip install -r requirements.txt --break-system-packages || pip install -r requirements.txt) && ':'')+'python3 '+py;else if(has('index.js'))cmd='node index.js'}
   if(!cmd)throw Error('Não encontrei package.json, index.js ou main.py');
   try{if(fs.statSync(path.join(dir,'.bot.log')).size>2e6)fs.truncateSync(path.join(dir,'.bot.log'))}catch{}
   const lf=fs.createWriteStream(path.join(dir,'.bot.log'),{flags:'a'});
-  const D=E.PROVIDER==='docker';const p=D?spawn('docker',['run','--rm','--name','pmh-'+s.id,...(PLANS[s.plan].ram?['--memory='+PLANS[s.plan].ram+'m','--cpus='+(E.BOT_CPUS||'0.5')]:[]),'--pids-limit=256','--user',process.getuid()+':'+process.getgid(),'-e','HOME=/app','-p','127.0.0.1:'+s.port+':'+s.port,'-e','PORT='+s.port,'-e','SERVER_URL='+urlOf(s),'-v',dir+':/app','-w','/app','node:20-bookworm','sh','-c',cmd]):sh(cmd);p.stdout.pipe(lf,{end:false});p.stderr.pipe(lf,{end:false});procs[s.id]=p;s.desired=true;s.startedAt=Date.now();save();
+  const D=E.PROVIDER==='docker';const p=D?spawn('docker',['run','--rm','-i','--name','pmh-'+s.id,...(PLANS[s.plan].ram?['--memory='+PLANS[s.plan].ram+'m','--cpus='+(E.BOT_CPUS||'0.5')]:[]),'--pids-limit=256','--user',process.getuid()+':'+process.getgid(),'-e','HOME=/app','-p','127.0.0.1:'+s.port+':'+s.port,...Object.entries(s.env||{}).flatMap(([k,v])=>['-e',k+'='+v]),'-e','PORT='+s.port,'-e','SERVER_URL='+urlOf(s),'-e','PUBLIC_URL='+urlOf(s),'-v',dir+':/app','-w','/app','node:20-bookworm','sh','-c',cmd]):sh(cmd);p.stdout.pipe(lf,{end:false});p.stderr.pipe(lf,{end:false});procs[s.id]=p;s.desired=true;s.startedAt=Date.now();save();
   p.on('exit',c=>{delete procs[s.id];lf.write(`\n[processo terminou: ${c}]\n`);
    const cur=db.servers.find(x=>x.id===s.id);
-   if(cur&&cur.desired&&cur.mode==='auto'&&cur.expires>Date.now()){cur.fails=Date.now()-cur.startedAt<60000?(cur.fails||0)+1:0;setTimeout(()=>{try{Local.start(cur)}catch{}},Math.min(5000*2**cur.fails,3e5))}});
+   if(cur&&cur.desired&&cur.mode==='auto'&&cur.expires>Date.now()){cur.fails=Date.now()-cur.startedAt<60000?(cur.fails||0)+1:0;
+    if(cur.fails>=5){cur.desired=false;lf.write('\n[PARADO: o bot falhou 5 vezes seguidas. Corrija o erro acima e carregue em Ligar]\n');log('Parado por erros repetidos: '+cur.name);save()}
+    else setTimeout(()=>{try{Local.start(cur)}catch{}},Math.min(5000*2**cur.fails,3e5))}});
  },
  stop(s){s.desired=false;save();const p=procs[s.id];if(p){if(E.PROVIDER==='docker')execFile('docker',['stop','-t','5','pmh-'+s.id],()=>{});else{const kg=g=>{try{process.kill(-p.pid,g)}catch{}};kg('SIGTERM');setTimeout(()=>kg('SIGKILL'),5000)}}}
 };
@@ -64,8 +70,8 @@ app.use(express.static(path.join(__dirname,'public')));
 const up=multer({dest:TMP,limits:{fileSize:(+E.MAX_ZIP_MB||100)*1024*1024}});
 const auth=(req,res,next)=>{const u=verify((req.headers.authorization||'').slice(7));if(!u)return res.status(401).json({e:'Sessão inválida'});req.uid=u;const x=db.users.find(y=>y.id===u);if(x)x.seen=Date.now();next()};
 const owner=(req,res,next)=>auth(req,res,()=>req.uid==='owner'?next():res.status(403).json({e:'Só o dono'}));
-const pub=s=>({id:s.id,name:s.name,plan:s.plan,planName:PLANS[s.plan].name,ram:PLANS[s.plan].ram,mode:s.mode,expires:s.expires,active:s.expires>Date.now(),online:Provider.running(s),url:urlOf(s),port:s.port,hasBot:fs.existsSync(path.join(BOTS,s.id))});
-const mine=(req,res)=>{const s=db.servers.find(x=>x.id===req.params.id&&x.uid===req.uid);if(!s)res.status(404).json({e:'Servidor não encontrado'});return s};
+const pub=s=>({id:s.id,name:s.name,plan:s.plan,planName:PLANS[s.plan].name,ram:PLANS[s.plan].ram,mode:s.mode,expires:s.expires,active:s.expires>Date.now(),now:Date.now(),envText:Object.entries(s.env||{}).map(([k,v])=>k+'='+v).join('\n'),online:Provider.running(s),crashed:(s.fails||0)>=5&&!Provider.running(s),url:urlOf(s),port:s.port,hasBot:fs.existsSync(path.join(BOTS,s.id))});
+const mine=(req,res)=>{const s=db.servers.find(x=>x.id===req.params.id&&(x.uid===req.uid||req.uid==='owner'));if(!s)res.status(404).json({e:'Servidor não encontrado'});return s};
 app.get('/api/config',(q,r)=>r.json({google:E.GOOGLE_CLIENT_ID||null,pay:payInfo()}));
 app.post('/api/google',async(req,res)=>{try{ // login Google: valida o token e confere o Client ID
  const j=await fetch('https://oauth2.googleapis.com/tokeninfo?id_token='+encodeURIComponent(req.body.credential)).then(r=>r.json());
@@ -86,7 +92,7 @@ app.post('/api/login',limit,(req,res)=>{ // entra com número + senha; cria cont
  const phone=String(req.body.phone||'').replace(/\s/g,''),pw=String(req.body.password||'');
  if(!/^\+?\d{9,13}$/.test(phone)||pw.length<6)return res.status(400).json({e:'Número válido e senha com 6+ caracteres'});
  let u=db.users.find(x=>x.phone===phone);
- if(!u)u=newUser({phone,pass:hash(pw)})
+ if(!u){if(db.users.filter(x=>x.ip===req.ip&&Date.now()-x.created<864e5).length>=3)return res.status(429).json({e:'Muitas contas criadas deste aparelho. Tente amanhã.'});u=newUser({phone,pass:hash(pw),ip:req.ip})}
  else if(!check(pw,u.pass))return res.status(401).json({e:'Senha incorreta'});
  u.seen=Date.now();save();res.json({token:sign(u.id),phone});
 });
@@ -100,6 +106,7 @@ app.post('/api/servers',auth,(req,res)=>{
  const{name,plan,mode}=req.body,u=db.users.find(x=>x.id===req.uid);
  if(!/^[a-z0-9-]{3,30}$/.test(name||''))return res.status(400).json({e:'Nome: 3-30 letras minúsculas, números ou hífen'});
  if(!PLANS[plan]||plan==='owner')return res.status(400).json({e:'Plano inválido'});
+ if(E.MAX_SERVERS&&db.servers.filter(x=>x.uid===u.id).length>=+E.MAX_SERVERS)return res.status(400).json({e:'Limite de servidores por conta atingido'});
  if(db.servers.some(x=>x.uid===u.id&&x.name===name))return res.status(400).json({e:'Já tens um servidor com esse nome'});
  if(plan==='trial'&&u.trialUsed)return res.status(400).json({e:'Teste grátis já usado'});
  const s={id:id(),uid:u.id,name,plan,mode:mode==='manual'?'manual':'auto',port:(()=>{let p=20000;while(db.servers.some(x=>x.port===p))p++;return p})(),expires:0,created:Date.now()};
@@ -110,27 +117,49 @@ app.post('/api/servers/:id/pay',auth,up.single('proof'),(req,res)=>{ // enviar c
  const s=mine(req,res);if(!s)return;const plan=req.body.plan;
  if(!PLANS[plan]||!PLANS[plan].price)return res.status(400).json({e:'Escolha um plano pago'});
  if(!req.file)return res.status(400).json({e:'Anexe o comprovativo'});
- const p={id:id(),sid:s.id,uid:s.uid,plan,amount:PLANS[plan].price,ref:String(req.body.ref||'').slice(0,60),status:'pending',t:Date.now()};
+ const p={id:id(),sid:s.id,uid:s.uid,plan,amount:PLANS[plan].price,ref:String(req.body.ref||'').replace(/[<>"'&]/g,'').slice(0,60),status:'pending',t:Date.now()};
  fs.renameSync(req.file.path,path.join(PROOFS,p.id));db.payments.push(p);log('Comprovativo '+p.amount+'MT de '+s.name);res.json({ok:true});
 });
 app.post('/api/servers/:id/upload',auth,up.single('zip'),(req,res)=>{
  const s=mine(req,res);if(!s)return;if(!req.file)return res.status(400).json({e:'Envie um .zip'});
  try{
-  const z=new AdmZip(req.file.path),dir=path.join(BOTS,s.id);Provider.stop(s);
+  const z=new AdmZip(req.file.path),dir=path.join(BOTS,s.id);
+  if(z.getEntries().reduce((a,e)=>a+e.header.size,0)>(+E.MAX_UNZIP_MB||500)*1048576)throw Error('ZIP grande demais depois de extrair (máx. 500 MB)');
+  Provider.stop(s);
+  const keep={};for(const f of ['auth.json','db.json']){try{keep[f]=fs.readFileSync(path.join(dir,f))}catch{}} // não perder sessão/dados do bot ao reenviar o ZIP
   fs.rmSync(dir,{recursive:true,force:true});fs.mkdirSync(dir,{recursive:true});
   for(const e of z.getEntries()){const t=path.resolve(dir,e.entryName);if(!t.startsWith(dir+path.sep))throw Error('ZIP inválido');
    if(e.isDirectory)fs.mkdirSync(t,{recursive:true});else{fs.mkdirSync(path.dirname(t),{recursive:true});fs.writeFileSync(t,e.getData())}}
   const ents=fs.readdirSync(dir).filter(x=>x!=='__MACOSX');
   if(ents.length===1&&fs.statSync(path.join(dir,ents[0])).isDirectory()){const sub=path.join(dir,ents[0]),tmp=path.join(dir,'.__sub');fs.renameSync(sub,tmp);fs.readdirSync(tmp).forEach(f=>fs.renameSync(path.join(tmp,f),path.join(dir,f)));fs.rmdirSync(tmp)}
+  for(const f in keep)if(!fs.existsSync(path.join(dir,f)))fs.writeFileSync(path.join(dir,f),keep[f]);
   res.json({ok:true});
  }catch(x){res.status(400).json({e:x.message})}finally{fs.rmSync(req.file.path,{force:true})}
 });
-app.post('/api/servers/:id/:act(start|stop)',auth,(req,res)=>{
+app.post('/api/servers/:id/:act(start|stop|restart)',auth,(req,res)=>{
  const s=mine(req,res);if(!s)return;
- try{if(req.params.act==='start'){if(s.expires<=Date.now())throw Error('Plano expirado. Renove para ligar.');Provider.start(s)}else Provider.stop(s);res.json(pub(s))}catch(x){res.status(400).json({e:x.message})}
+ try{if(req.params.act==='start'){if(s.expires<=Date.now())throw Error('Plano expirado. Renove para ligar.');s.fails=0;Provider.start(s)}else if(req.params.act==='restart'){if(s.expires<=Date.now())throw Error('Plano expirado. Renove para ligar.');s.fails=0;restart(s)}else Provider.stop(s);res.json(pub(s))}catch(x){res.status(400).json({e:x.message})}
 });
+app.post('/api/servers/:id/console',auth,(req,res)=>{const s=mine(req,res);if(!s)return;const p=procs[s.id];
+ if(!p||!p.stdin||!p.stdin.writable)return res.status(400).json({e:'Servidor desligado. Ligue primeiro.'});
+ const c=String(req.body.cmd||'').slice(0,500);p.stdin.write(c+'\n');try{fs.appendFileSync(path.join(BOTS,s.id,'.bot.log'),'\n> '+c+'\n')}catch{}res.json({ok:true})});
+const BAD_ENV=/^(PATH|HOME|LANG|PORT|PUBLIC_URL|SERVER_URL|NODE_OPTIONS|NODE_.*|LD_.*|DYLD_.*|BOT_DATA_DIR|BOT_CLIENT_CONFIG)$/i;
+app.post('/api/servers/:id/env',auth,(req,res)=>{const s=mine(req,res);if(!s)return;const env={};
+ for(const l of String(req.body.text||'').split('\n').slice(0,40)){const m=l.match(/^\s*([A-Za-z_][A-Za-z0-9_]{0,40})\s*=\s*(.*)$/);if(!m)continue;if(BAD_ENV.test(m[1]))return res.status(400).json({e:'Nome reservado: '+m[1]});env[m[1]]=m[2].slice(0,500)}
+ s.env=env;save();res.json({ok:true})});
+app.post('/api/servers/:id/delete',auth,(req,res)=>{const s=mine(req,res);if(!s)return;Provider.stop(s);
+ setTimeout(()=>fs.rmSync(path.join(BOTS,s.id),{recursive:true,force:true}),6000);db.servers=db.servers.filter(x=>x!==s);log('Servidor apagado: '+s.name);res.json({ok:true})});
+const safe=(s,rel,parentOnly)=>{const dir=path.join(BOTS,s.id);let rd;try{rd=fs.realpathSync(dir)}catch{return null}
+ const t=path.resolve(dir,String(rel||''));if(t!==dir&&!t.startsWith(dir+path.sep))return null;
+ try{const rp=fs.realpathSync(parentOnly?path.dirname(t):t);if(rp!==rd&&!rp.startsWith(rd+path.sep))return null}catch{return null}return t};
+app.get('/api/servers/:id/files',auth,(req,res)=>{const s=mine(req,res);if(!s)return;const t=safe(s,req.query.path);if(!t)return res.json({items:[]});
+ try{const items=fs.readdirSync(t,{withFileTypes:true}).filter(d=>d.name!=='.bot.log').slice(0,500).map(d=>{let size=0;try{if(!d.isDirectory())size=fs.statSync(path.join(t,d.name)).size}catch{}return{name:d.name,dir:d.isDirectory(),size}}).sort((a,b)=>b.dir-a.dir||a.name.localeCompare(b.name));res.json({items})}catch{res.json({items:[]})}});
+app.post('/api/servers/:id/files/delete',auth,(req,res)=>{const s=mine(req,res);if(!s)return;const dir=path.join(BOTS,s.id);
+ for(const p of(Array.isArray(req.body.paths)?req.body.paths:[]).slice(0,200)){const t=safe(s,p,true);if(t&&t!==dir)try{fs.rmSync(t,{recursive:true,force:true})}catch{}}res.json({ok:true})});
+app.post('/api/servers/:id/files/clear',auth,(req,res)=>{const s=mine(req,res);if(!s)return;const dir=path.join(BOTS,s.id);Provider.stop(s);
+ try{for(const f of fs.readdirSync(dir))if(f!=='.bot.log')fs.rmSync(path.join(dir,f),{recursive:true,force:true})}catch{}res.json({ok:true})});
 app.get('/api/servers/:id/logs',auth,(req,res)=>{const s=mine(req,res);if(!s)return;
- try{res.type('text').send(fs.readFileSync(path.join(BOTS,s.id,'.bot.log'),'utf8').slice(-6000))}catch{res.type('text').send('Sem logs ainda')}});
+ try{res.type('text').send(fs.readFileSync(path.join(BOTS,s.id,'.bot.log'),'utf8').slice(-20000))}catch{res.type('text').send('Sem logs ainda')}});
 // ---- painel do dono
 app.get('/api/owner/overview',owner,(req,res)=>{
  const on=db.servers.filter(s=>Provider.running(s)).length,rev=db.payments.filter(p=>p.status==='approved').reduce((a,p)=>a+p.amount,0);
@@ -141,7 +170,7 @@ app.get('/api/owner/overview',owner,(req,res)=>{
 });
 app.post('/api/owner/servers',owner,(req,res)=>{const{name,mode}=req.body,mine=db.servers.filter(x=>x.uid==='owner');
  if(!/^[a-z0-9-]{3,30}$/.test(name||''))return res.status(400).json({e:'Nome: 3-30 letras minúsculas, números ou hífen'});
- if(mine.length>=3)return res.status(400).json({e:'Máximo de 3 bots do dono'});if(mine.some(x=>x.name===name))return res.status(400).json({e:'Esse nome já existe'});
+ if(mine.some(x=>x.name===name))return res.status(400).json({e:'Esse nome já existe'});
  let port=20000;while(db.servers.some(x=>x.port===port))port++;
  const s={id:id(),uid:'owner',name,plan:'owner',mode:mode==='manual'?'manual':'auto',port,expires:4e12,created:Date.now()};db.servers.push(s);save();res.json(pub(s))});
 app.get('/api/owner/settings',owner,(q,r)=>r.json({plans:Object.fromEntries(Object.entries(PLANS).filter(([k])=>k!=='owner')),pay:payInfo()}));
@@ -172,7 +201,7 @@ app.post('/api/owner/servers/:id/:act(stop|delete)',owner,(req,res)=>{
 // ---- anti-sono, memória, limpeza de contas inativas
 const restart=s=>{Provider.stop(s);setTimeout(()=>{try{Provider.start(s)}catch(x){log('Falha ao reiniciar '+s.name+': '+x.message)}},7000)};
 const RH=+(E.RESTART_HOURS||1);
-if(RH>0)setInterval(()=>db.servers.filter(s=>Provider.running(s)&&s.mode==='auto').forEach((s,i)=>setTimeout(()=>restart(s),i*10000)),RH*36e5);
+if(RH>0)setInterval(()=>db.servers.filter(s=>Provider.running(s)&&s.mode==='auto'&&s.plan!=='owner').forEach((s,i)=>setTimeout(()=>restart(s),i*10000)),RH*36e5);
 const memPct=()=>{try{const r=f=>fs.readFileSync(f,'utf8').trim(),m=r('/sys/fs/cgroup/memory.max');return +r('/sys/fs/cgroup/memory.current')/(m==='max'?os.totalmem():+m)}catch{try{const m=fs.readFileSync('/proc/meminfo','utf8'),g=k=>+m.match(new RegExp(k+':\\s+(\\d+)'))[1];return 1-g('MemAvailable')/g('MemTotal')}catch{return 0}}};
 let lastR=0;setInterval(()=>{if(memPct()>0.88&&Date.now()-lastR>12e4){lastR=Date.now();const s=db.servers.filter(x=>Provider.running(x)).sort((a,b)=>a.startedAt-b.startedAt)[0];if(s){log('RAM alta: a reiniciar '+s.name);restart(s)}}},30000);
 if(BASE)setInterval(()=>fetch(BASE+'/health').catch(()=>{}),4*60000); // Render grátis dorme após 15 min sem visitas
@@ -182,6 +211,14 @@ const purge=()=>{const lim=Date.now()-15*864e5;db.users.filter(u=>(u.seen||u.cre
 purge();setInterval(purge,6*36e5);setInterval(()=>db.servers.forEach(s=>{try{const f=path.join(BOTS,s.id,'.bot.log');if(fs.statSync(f).size>5e6)fs.truncateSync(f)}catch{}}),36e5);setInterval(save,3e5);
 // ---- expiração + religar após reinício
 setInterval(()=>db.servers.forEach(s=>{if(s.expires<=Date.now()&&Provider.running(s)){Provider.stop(s);log('Expirou: '+s.name)}}),60000);
-app.listen(E.PORT||3000,()=>{console.log('PORTAL MOZ HOST ativo');
+const srv=app.listen(E.PORT||3000,()=>{console.log('PORTAL MOZ HOST ativo');
  db.servers.filter(s=>s.desired&&s.expires>Date.now()).forEach((s,i)=>setTimeout(()=>{try{Provider.start(s)}catch(x){log('Falha ao arrancar '+s.name+': '+x.message)}},i*3000))});
 ['SIGTERM','SIGINT'].forEach(g=>process.on(g,()=>{Object.values(procs).forEach(p=>{try{process.kill(-p.pid,'SIGKILL')}catch{}});save();process.exit(0)}));
+
+// WebSocket através do link do servidor (/c/codigo/nome/ ou /s/id/)
+srv.on('upgrade',(req,sock,head)=>{
+ const m=(req.url||'').match(/^\/(?:c\/([^/?]+)\/([^/?]+)|s\/([^/?]+))([^]*)$/);if(!m){sock.destroy();return}
+ let s;if(m[3])s=db.servers.find(x=>x.id===m[3]);else{const u=db.users.find(x=>x.slug===m[1]),uid=m[1]==='dono'?'owner':u&&u.id;s=uid&&db.servers.find(x=>x.uid===uid&&x.name===m[2])}
+ if(!s||!Provider.running(s)){sock.destroy();return}
+ const c=net.connect(s.port,'127.0.0.1',()=>{const r=m[4]||'/';let h=`${req.method} ${r[0]==='/'?r:'/'+r} HTTP/1.1\r\n`;for(let i=0;i<req.rawHeaders.length;i+=2)h+=req.rawHeaders[i]+': '+req.rawHeaders[i+1]+'\r\n';c.write(h+'\r\n');if(head&&head.length)c.write(head);sock.pipe(c);c.pipe(sock)});
+ c.on('error',()=>sock.destroy());sock.on('error',()=>c.destroy())});
