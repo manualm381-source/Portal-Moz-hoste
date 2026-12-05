@@ -59,7 +59,8 @@ function proxy(s,req,res){
  const pr=http.request({host:'127.0.0.1',port:s.port,path:req.url||'/',method:req.method,headers:req.headers},r=>{res.writeHead(r.statusCode,r.headers);r.pipe(res)});
  pr.on('error',()=>res.status(502).send('Bot sem resposta'));req.pipe(pr);
 }
-app.use(express.json({limit:'10mb'}));app.use(express.static(path.join(__dirname,'public')));
+app.use(express.json({limit:'10mb'}));app.get('/',(q,r,n)=>{const f=path.join(__dirname,'index.html');fs.existsSync(f)?r.sendFile(f):n()});
+app.use(express.static(path.join(__dirname,'public')));
 const up=multer({dest:TMP,limits:{fileSize:(+E.MAX_ZIP_MB||100)*1024*1024}});
 const auth=(req,res,next)=>{const u=verify((req.headers.authorization||'').slice(7));if(!u)return res.status(401).json({e:'Sessão inválida'});req.uid=u;const x=db.users.find(y=>y.id===u);if(x)x.seen=Date.now();next()};
 const owner=(req,res,next)=>auth(req,res,()=>req.uid==='owner'?next():res.status(403).json({e:'Só o dono'}));
