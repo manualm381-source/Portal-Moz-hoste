@@ -1,1 +1,1 @@
-{"name":"portal-moz-host","version":"7.0.1","main":"server.js","scripts":{"start":"node server.js"},"engines":{"node":">=20"},"dependencies":{"adm-zip":"^0.5.16","express":"^4.21.2","multer":"^1.4.5-lts.1"}}
+{"name":"portal-moz-host","version":"7.1.0","private":true,"main":"server.js","scripts":{"start":"node server.js"},"engines":{"node":">=20.6"},"dependencies":{"adm-zip":"^0.5.16","express":"^4.21.2","multer":"^2.0.0"}}

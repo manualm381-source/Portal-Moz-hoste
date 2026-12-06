@@ -1,30 +1,54 @@
-<!--v:10-->
-<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PORTAL MZ HOST</title>
+<!--v:11-->
+<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PORTAL MOZ HOST</title>
 <style>
-:root{--bg:#0a0f1e;--card:#111a30;--line:#22305a;--tx:#eef2ff;--mut:#8f9bbd;--ac:#3b82f6;--ok:#22c55e;--bad:#ef4444;--warn:#eab308;--teal:#2dd4bf;--vio:#8b5cf6}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,sans-serif}
-header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#0d1428;border-bottom:1px solid var(--line)}
-.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px}.logo i{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--ac),var(--teal));display:grid;place-items:center;font-style:normal;color:#06101f}
-main{max-width:960px;margin:auto;padding:16px}h2{font-size:18px;margin:18px 0 10px}.mut{color:var(--mut)}.hide{display:none!important}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
-input,select,button{font:inherit;border-radius:10px;border:1px solid var(--line);background:#0b1226;color:var(--tx);padding:11px;width:100%;margin:4px 0}
-button{background:var(--ac);border:0;font-weight:700;cursor:pointer}button.g{background:#1a2748}button.ok{background:var(--ok);color:#04210f}button.r{background:var(--bad)}button.t{background:var(--teal);color:#05211c}
+:root{--bg:#070b16;--card:#101a30;--card2:#16223d;--line:#22304f;--tx:#eaf0ff;--mut:#8b98b8;--ac:#6366f1;--ac2:#22d3ee;--ok:#22c55e;--bad:#ef4444;--warn:#f59e0b;--teal:#14b8a6;--vio:#8b5cf6}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;color:var(--tx);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(900px 420px at 85% -10%,#312e8155,transparent),radial-gradient(700px 380px at -10% 5%,#0e749033,transparent),var(--bg)}
+header{position:sticky;top:0;z-index:20;display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:#0a1124cc;backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;letter-spacing:.2px}
+.logo i{width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,var(--ac),var(--ac2));display:grid;place-items:center;font-style:normal;font-weight:900;color:#fff;box-shadow:0 6px 18px #6366f155}
+main{max-width:980px;margin:auto;padding:18px 16px 40px}
+h1{letter-spacing:-.5px}h2{font-size:17px;margin:22px 0 10px;font-weight:700}.mut{color:var(--mut)}.hide{display:none!important}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 8px 24px #0006}
+input,select,textarea,button{font:inherit;border-radius:12px;border:1px solid var(--line);background:#0a1224;color:var(--tx);padding:12px;width:100%;margin:5px 0;outline:0;transition:.15s}
+input:focus,select:focus,textarea:focus{border-color:var(--ac);box-shadow:0 0 0 3px #6366f144}
+input::placeholder,textarea::placeholder{color:#5d6a8c}
+button{background:linear-gradient(135deg,var(--ac),#3b82f6);border:0;font-weight:700;cursor:pointer;min-height:44px;box-shadow:0 4px 14px #4f46e540}
+button:hover{filter:brightness(1.1)}button:active{transform:scale(.98)}
+button.g{background:#1a2748;box-shadow:none;border:1px solid var(--line)}button.ok{background:linear-gradient(135deg,#16a34a,var(--ok));color:#04210f;box-shadow:0 4px 14px #22c55e33}
+button.r{background:linear-gradient(135deg,#dc2626,var(--bad));box-shadow:0 4px 14px #ef444433}button.t{background:linear-gradient(135deg,#0d9488,var(--ac2));color:#04201f;box-shadow:none}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:100px}
-.tabs{display:flex;gap:6px;overflow:auto;margin-bottom:12px}.tabs button{width:auto;white-space:nowrap;background:#121b36;color:var(--mut)}.tabs button.on{background:var(--ac);color:#fff}.tabs b{background:var(--bad);border-radius:99px;padding:0 6px;margin-left:4px;font-size:12px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.stat{border-radius:14px;padding:14px;border:1px solid}.stat b{font-size:28px;display:block}.stat small{display:block;color:var(--ok)}
-.s1{background:#10224a;border-color:#2552a8}.s2{background:#0f2d22;border-color:#1f7a4d}.s3{background:#33270c;border-color:#8a6a14}.s4{background:#2a1740;border-color:#6d3fc4}
-.plans{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(min-width:700px){.plans{grid-template-columns:repeat(4,1fr)}}
-.plans label{position:relative;background:#e8ecf8;color:#0b1226;border:2px solid transparent;border-radius:12px;padding:12px 8px;text-align:center;cursor:pointer}.plans label:has(input:checked){border-color:var(--ac);box-shadow:0 0 0 3px #3b82f655}
-.plans input{position:absolute;opacity:0}.plans b{display:block;font-size:17px}.plans em{font-style:normal;font-size:12px;color:#44506f}
-.tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700}.PRO{background:#2552a8}.VIP{background:#8a6a14}.ENT{background:#6d3fc4}.FREE{background:#0f766e}
-.on{color:var(--ok)}.off{color:var(--bad)}.drop{border:2px dashed var(--line);border-radius:12px;padding:12px;margin:8px 0}
-.tbl{overflow:auto}table{width:100%;border-collapse:collapse;min-width:560px}th{text-align:left;color:var(--mut);font-size:13px;padding:8px}td{padding:10px 8px;border-top:1px solid var(--line)}
-.own details{display:none}pre{background:#070b17;padding:10px;border-radius:10px;overflow:auto;max-height:220px;font-size:12px}.chk{display:flex;gap:8px;align-items:center}.chk input{width:auto}
-.bar{height:6px;border-radius:99px;background:#1a2748;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;width:0;background:var(--teal);transition:width .5s}.rs{flex:1;min-width:120px}.rs small{color:var(--mut);display:block;font-size:12px}.rs b{font-size:15px}
+.tabs{display:flex;gap:6px;overflow:auto;margin-bottom:14px;padding:5px;background:#0a1224;border:1px solid var(--line);border-radius:14px;scrollbar-width:none}
+.tabs button{width:auto;margin:0;white-space:nowrap;background:transparent;color:var(--mut);box-shadow:none;min-height:38px;padding:8px 14px;border-radius:10px}
+.tabs button.on{background:linear-gradient(135deg,var(--ac),#3b82f6);color:#fff;box-shadow:0 4px 12px #4f46e555}
+.tabs b{background:var(--bad);border-radius:99px;padding:0 7px;margin-left:5px;font-size:12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{border-radius:16px;padding:16px;border:1px solid;color:#cbd5f5;font-size:13px}.stat b{font-size:28px;display:block;color:#fff;margin-top:2px}.stat small{display:block;color:var(--ok)}
+.s1{background:linear-gradient(135deg,#1e2a6b,#101a3d);border-color:#3b4fb8}.s2{background:linear-gradient(135deg,#0f3d2b,#0b1f19);border-color:#1f7a4d}.s3{background:linear-gradient(135deg,#4a3508,#231a07);border-color:#9a7512}.s4{background:linear-gradient(135deg,#3b1d63,#1a0f2e);border-color:#7c4dd6}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(min-width:700px){.plans{grid-template-columns:repeat(4,1fr)}}
+.plans label{position:relative;background:linear-gradient(180deg,var(--card2),var(--card));color:var(--tx);border:2px solid var(--line);border-radius:16px;padding:16px 10px;text-align:center;cursor:pointer;transition:.15s}
+.plans label:hover{border-color:#4b5a8a;transform:translateY(-2px)}
+.plans label:has(input:checked){border-color:var(--ac2);box-shadow:0 0 0 3px #22d3ee33,0 10px 24px #0007}
+.plans input{position:absolute;opacity:0}.plans b{display:block;font-size:16px}.plans b[style]{color:var(--ac2)!important;font-size:20px;margin:4px 0}.plans em{font-style:normal;font-size:12px;color:var(--mut)}
+.tag{display:inline-block;padding:2px 10px;border-radius:99px;font-size:11px;font-weight:800;letter-spacing:.4px;color:#fff}.PRO{background:#3b4fb8}.VIP{background:#b8860b}.ENT{background:#7c4dd6}.FREE{background:#0f766e}
+.on{color:var(--ok)}.off{color:var(--bad)}.drop{border:2px dashed var(--line);border-radius:14px;padding:12px;margin:8px 0}
+.tbl{overflow:auto}table{width:100%;border-collapse:collapse;min-width:560px}th{text-align:left;color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.6px;padding:10px 8px}td{padding:12px 8px;border-top:1px solid var(--line)}tr:hover td{background:#ffffff05}
+pre{background:#050810;border:1px solid var(--line);padding:12px;border-radius:12px;overflow:auto;max-height:220px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#b7f7d0}
+.chk{display:flex;gap:8px;align-items:center}.chk input{width:auto}.own details{display:none}
+details{border-top:1px solid var(--line);padding:8px 0}summary{cursor:pointer;padding:6px 0}
+.bar{height:7px;border-radius:99px;background:#0a1224;overflow:hidden;margin-top:7px;border:1px solid var(--line)}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--teal),var(--ac2));transition:width .5s}
+.rs{flex:1;min-width:120px}.rs small{color:var(--mut);display:block;font-size:12px;text-transform:uppercase;letter-spacing:.5px}.rs b{font-size:16px}
+.hero{padding:26px 4px 6px}.hero h1{font-size:30px;line-height:1.15;margin:0 0 8px;background:linear-gradient(135deg,#fff,#a5b4fc 60%,var(--ac2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}.chips span{padding:6px 12px;border-radius:99px;background:#16223d;border:1px solid var(--line);font-size:13px;color:#c7d2fe}
+#login{max-width:560px;margin:0 auto}#phbox{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:6px}
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.steps span{flex:1;min-width:110px;text-align:center;padding:8px;border-radius:10px;background:#0a1224;border:1px solid var(--line);font-size:12px;color:#c7d2fe}
+.paybox{background:#0a1224;border:1px dashed var(--ac2);border-radius:12px;padding:12px;color:var(--tx)}
+::-webkit-scrollbar{height:8px;width:8px}::-webkit-scrollbar-thumb{background:#2a3a63;border-radius:9px}
+@media(max-width:520px){main{padding:12px 10px 40px}.hero h1{font-size:25px}}
 </style></head><body>
-<header><div class="logo"><i>▮</i>PORTAL MZ HOST <small style="color:#8f9bbd;font-weight:400;font-size:12px">v7</small></div><button class="g" id="out" style="width:auto;margin:0" onclick="logout()">Sair</button></header>
+<header><div class="logo"><i>M</i>PORTAL MOZ HOST <small style="color:#8f9bbd;font-weight:400;font-size:12px">v8</small></div><button class="g" id="out" style="width:auto;margin:0" onclick="logout()">Sair</button></header>
 <main><div id="msg" class="card hide"></div>
-<section id="login"><h1 style="font-size:30px;margin:10px 0 4px">Bem-vindo de volta</h1><p class="mut">Hospeda o teu bot com facilidade. Inicia sessão para continuar.</p>
+<section id="login"><div class="hero"><h1>Hospedagem profissional para o teu bot</h1><p class="mut">Servidores rápidos, painel completo e pagamento por M-Pesa. Liga em minutos.</p><div class="chips"><span>⚡ Liga em minutos</span><span>🔒 Bots isolados</span><span>💾 Backups</span><span>📈 RAM e CPU ao vivo</span></div></div>
 <div id="g" style="margin:8px 0"></div><div id="phbox"><p class="mut" style="text-align:center;margin:4px">ou</p>
 <input id="ph" placeholder="🇲🇿 +258 84 123 4567" inputmode="tel"><input id="pw" type="password" placeholder="Senha (6+ caracteres)">
 <button class="t" onclick="login()">Entrar com Número</button><p class="mut" style="font-size:13px">Ainda não tens conta? Será criada automaticamente ao entrar.</p>
@@ -51,26 +75,27 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const $=i=>document.getElementById(i),show=s=>{['login','ow','cl','od','rs'].forEach(x=>$(x).classList.toggle('hide',x!==s))};
 const note=(t,bad)=>{const m=$('msg');m.textContent=t;m.style.borderColor=bad?'var(--bad)':'var(--ok)';m.classList.remove('hide');scrollTo(0,0);setTimeout(()=>m.classList.add('hide'),4000)};
 async function api(p,o={}){o.headers={...(o.headers||{}),Authorization:'Bearer '+T};if(o.body&&!(o.body instanceof FormData)){o.headers['Content-Type']='application/json';o.body=JSON.stringify(o.body)}
- const r=await fetch(p,o);if(r.status===401&&T){logout();note('Sessão expirada. Entre outra vez.',1);return}const t=await r.text();let j;try{j=JSON.parse(t)}catch{j=t}if(!r.ok){note(j.e||('Erro '+r.status),1);throw 0}return j}
+ const r=await fetch(p,o);if(r.status===401&&T){logout();note('Sessão expirada. Entre outra vez.',1);throw 0}const t=await r.text();let j;try{j=JSON.parse(t)}catch{j=t}if(!r.ok){note(j.e||('Erro '+r.status),1);throw 0}return j}
 function setTok(t,o,w){T=t;OWN=o;localStorage.t=t;localStorage.o=o?'1':'0';localStorage.who=w||'';init()}
 async function login(){try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:$('ph').value,password:$('pw').value})}).then(r=>r.json());if(r.token){localStorage.pick=(document.querySelector('[name=lpl]:checked')||{}).value||'';setTok(r.token,0,r.phone)}else note(r.e,1)}catch{}}
 async function ownerLogin(){const r=await fetch('/api/owner/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:$('ou').value,pass:$('op').value,pin:$('opin').value})}).then(r=>r.json());r.token?setTok(r.token,1):note(r.e,1)}
-function logout(){localStorage.clear();T=null;$('out').classList.add('hide');show('login')}
+function logout(){try{stopPolls()}catch{}localStorage.clear();T=null;$('out').classList.add('hide');show('login')}
 const fmt=t=>t>3e12?'sem validade':t>Date.now()?'até '+new Date(t).toLocaleDateString('pt-PT'):'sem plano ativo';
 const badge=p=>p=='owner'?'<span class="tag ENT">DONO</span>':p=='trial'?'<span class="tag FREE">GRÁTIS</span>':p=='d30'?'<span class="tag VIP">VIP</span>':p=='d15'?'<span class="tag ENT">PRO+</span>':'<span class="tag PRO">PRO</span>';
-const planCards=(name,sel)=>Object.entries(PL).map(([k,p],i)=>`<label><input type="radio" name="${name}" value="${k}" ${sel&&i==0?'checked':''} onchange="$('rr')&&($('rr').textContent='${p.ram} MB')"><b>${p.name}</b><b style="color:#2552a8">${p.price?p.price+' MT':'Grátis'}</b><em>${p.ram} MB RAM${k=='d15'?' · Mais popular':k=='d30'?' · Melhor custo':''}</em></label>`).join('');
+const FIRSTPLAN=()=>{const e=Object.entries(PL);return(e.find(x=>x[1].price)||e[0]||[])[0]};
+const planCards=(name,sel)=>Object.entries(PL).map(([k,p],i)=>`<label><input type="radio" name="${name}" value="${k}" ${sel&&k===FIRSTPLAN()?'checked':''} onchange="$('rr')&&($('rr').textContent='${p.ram} MB')"><b>${esc(p.name)}</b><b style="color:#2552a8">${p.price?p.price+' MT':'Grátis'}</b><em>${p.ram} MB RAM${k=='d15'?' · Mais popular':k=='d30'?' · Melhor custo':''}</em></label>`).join('');
 async function init(){$('out').classList.toggle('hide',!T);PL=await fetch('/api/plans').then(r=>r.json());$('lp').innerHTML=planCards('lpl',1);if(!T)return show(location.hash==='#dono'?'ow':'login');
  if(OWN){show('od');loadOwner();loadMine()}else initClient()}
 async function loadMine(){const l=await api('/api/servers');OFF=l[0]&&l[0].now?l[0].now-Date.now():OFF;$(OWN?'omine':'mine').innerHTML=(l[0]?`<p class="mut">A tua página: <a style="color:#60a5fa" href="${l[0].url.replace(/[^/]+\/$/,'')}">${l[0].url.replace(/[^/]+\/$/,'')}</a></p>`:'')+l.map(s=>`<div class="card"><b>${s.name}</b> ${badge(s.plan)} <span class="mut">${s.ram?s.ram+'MB':'sem limite'} · ${s.mode=='auto'?'automático':'manual'}</span>
 <div class="${s.online?'on':'off'}">● ${s.online?'Online':s.crashed?'Parado por erro: veja o Console':'Offline'} </div><div class="cd" data-t="${s.expires}" style="font-weight:700;margin:2px 0 4px">${fmt(s.expires)}</div><div style="word-break:break-all;margin:6px 0">🌐 <a style="color:#60a5fa" href="${s.url}" target="_blank">${s.url}</a> <button class="g" style="width:auto;padding:4px 10px;margin:0 0 0 6px" onclick="cp('${s.url}')">Copiar</button></div>
 <div class="row"><button class="ok" onclick="act('${s.id}','start')">Ligar</button><button class="r" onclick="act('${s.id}','stop')">Parar</button><button class="g" onclick="act('${s.id}','restart')">Reiniciar</button><button class="g" onclick="logs('${s.id}')">Console</button><button class="g" onclick="files('${s.id}')">Arquivos</button></div>
 <div class="drop"><b>Upload do ficheiro ZIP</b><div class="mut" style="font-size:13px">Máx. 100MB${s.hasBot?' · bot já enviado ✔':''}</div><input type="file" accept=".zip" onchange="upl('${s.id}',this)"></div>
-<details><summary class="mut">Pagar / renovar</summary><p class="mut" style="white-space:pre-line">${CFG.pay||'Peça ao dono os dados de pagamento.'}</p><select id="pp${s.id}">${Object.entries(PL).filter(([k,p])=>p.price).map(([k,p])=>`<option value="${k}">${p.name} — ${p.price} MT</option>`).join('')}</select>
+<details><summary class="mut">Pagar / renovar</summary><p class="mut" style="white-space:pre-line">${CFG.pay||'Peça ao dono os dados de pagamento.'}</p><select id="pp${s.id}">${Object.entries(PL).filter(([k,p])=>p.price).map(([k,p])=>`<option value="${k}">${esc(p.name)} — ${p.price} MT</option>`).join('')}</select>
 <input id="pr${s.id}" placeholder="Referência da transferência"><input id="pf${s.id}" type="file" accept="image/*"><button onclick="pay('${s.id}')">Enviar comprovativo</button></details><details><summary class="mut">Variáveis do bot (tokens, chaves)</summary><textarea id="ev${s.id}" rows="4" placeholder="CHAVE=valor (uma por linha)" style="width:100%;margin-top:6px;border-radius:10px;border:1px solid var(--line);background:#0b1226;color:var(--tx);padding:10px;font:inherit">${esc(s.envText)}</textarea><button onclick="saveEnv('${s.id}')">Guardar variáveis</button></details><button class="r" style="margin-top:8px" onclick="delS('${s.id}')">Apagar servidor</button><div id="fl${s.id}" class="hide card" style="margin-top:8px"></div><div id="lg${s.id}" class="hide"><pre id="lp${s.id}" style="max-height:300px">A carregar...</pre><div class="row"><input id="lc${s.id}" placeholder="Escreva um comando (ex: .code 258857449489)"><button class="t" style="flex:0 0 90px" onclick="send('${s.id}')">Enviar</button></div></div></div>`).join('')||'<p class="mut">Ainda não tens servidores. Cria o primeiro acima.</p>'}
 async function act(i,a){await api(`/api/servers/${i}/${a}`,{method:'POST'});note(a=='stop'?'Parado':'A ligar...');setTimeout(loadMine,1500)}
 const FP={},fmtSz=b=>b>1048576?(b/1048576).toFixed(1)+' MB':b>1024?(b/1024).toFixed(0)+' KB':b+' B';
 let OFF=0;
-setInterval(()=>document.querySelectorAll('.cd').forEach(e=>{const t=+e.dataset.t;if(t>3e12){e.textContent='sem validade';return}const d=t-(Date.now()+OFF);
+setInterval(()=>document.querySelectorAll('.cd').forEach(e=>{const t=+e.dataset.t;if(t>3e12){e.textContent='sem validade';return}if(!t){e.textContent='sem plano ativo';e.style.color='var(--mut)';return}const d=t-(Date.now()+OFF);
  if(d<=0){e.textContent='⏰ Expirado';e.style.color='var(--bad)';return}
  e.textContent=`⏳ Faltam ${Math.floor(d/864e5)}d ${Math.floor(d%864e5/36e5)}h ${Math.floor(d%36e5/6e4)}m ${Math.floor(d%6e4/1e3)}s`;e.style.color=d<864e5?'var(--warn)':''}),1000);
 async function files(i,p){const box=$('fl'+i);if(p===undefined){box.classList.toggle('hide');if(box.classList.contains('hide'))return;p=FP[i]||''}FP[i]=p;
@@ -102,7 +127,7 @@ function ctab(n){stopPolls();[0,1,2,3,4].forEach(i=>{$('ct'+i).classList.toggle(
  if(n==0)dash();if(n==1)listSrv();if(n==2)bill();
  if(n==3)$('c3').innerHTML=`<div class="card"><b>Precisa de ajuda?</b><p class="mut">Fale com o suporte no WhatsApp.</p><a href="https://wa.me/${esc(CFG.support||'258857449489')}" target="_blank"><button class="t">💬 Falar no WhatsApp</button></a></div>`;
  if(n==4)$('c4').innerHTML=`<div class="card"><b>Conta</b><p class="mut">${esc(localStorage.who||'—')}</p><button class="r" onclick="logout()">Sair</button></div>`}
-async function initClient(){show('cl');$('plans').innerHTML=planCards('pl',1);$('rr').textContent=Object.values(PL)[0].ram+' MB';const pk=localStorage.pick;
+async function initClient(){show('cl');$('plans').innerHTML=planCards('pl',1);$('rr').textContent=(PL[FIRSTPLAN()]||{}).ram+' MB';const pk=localStorage.pick;
  if(pk&&PL[pk]){localStorage.pick='';ctab(1);$('cnew').classList.remove('hide');const r=document.querySelector(`[name=pl][value="${pk}"]`);if(r){r.checked=true;$('rr').textContent=PL[pk].ram+' MB'}}else ctab(0)}
 async function dash(){const l=await srvs(),nx=l.filter(s=>s.expires>Date.now()+OFF).sort((a,b)=>a.expires-b.expires)[0];
  $('c0').innerHTML=`<div class="stats"><div class="stat s1">Meus servidores<b>${l.length}</b></div><div class="stat s2">Online<b>${l.filter(s=>s.online).length}</b></div><div class="stat s3">Próximo vencimento<b ${nx?`class="cd" data-t="${nx.expires}"`:''} style="font-size:16px">—</b></div></div><div class="row" style="margin-top:12px"><button onclick="ctab(1);$('cnew').classList.remove('hide')">🚀 Criar servidor</button><button class="g" onclick="ctab(2)">💳 Faturamento</button></div>`}
@@ -121,8 +146,9 @@ async function openSrv(id){const s=(await srvs()).find(x=>x.id===id);if(!s)retur
  <div class="tabs"><button id="dt0" class="on" onclick="dtab(0)">Console</button><button id="dt1" onclick="dtab(1)">Arquivos</button><button id="dt2" onclick="dtab(2)">Arranque</button><button id="dt3" onclick="dtab(3)">Backups</button><button id="dt4" onclick="dtab(4)">Variáveis</button><button id="dt5" onclick="dtab(5)">Definições</button></div>
 
  <div id="d0"><div class="card"><div class="row"><button class="ok" onclick="dact('${id}','start')">▶ Ligar</button><button class="g" onclick="dact('${id}','restart')">↻ Reiniciar</button><button class="r" onclick="dact('${id}','stop')">■ Parar</button></div></div>
- <div class="card"><b>Conectar ao WhatsApp</b><div class="mut" style="font-size:13px;margin:4px 0">1) Envia o ZIP do bot (aba Arquivos). Ele liga sozinho.<br>2) Escreve o teu número do WhatsApp com 258 e toca em Gerar código.<br>3) Escreve o código no WhatsApp.</div><div class="row" style="flex-wrap:nowrap"><input id="pn${id}" type="tel" inputmode="numeric" placeholder="258841234567" onkeydown="if(event.key==='Enter')pair('${id}')"><button class="ok" style="flex:0 0 130px" onclick="pair('${id}')">Gerar código</button></div>
- <div id="pc${id}" class="hide" style="text-align:center;margin-top:10px;padding:12px;border:1px dashed var(--teal);border-radius:12px"><div class="mut" style="font-size:13px">O teu código de conexão</div><div id="pv${id}" style="font-size:30px;font-weight:800;letter-spacing:3px;margin:6px 0">—</div><button class="g" style="width:auto;padding:6px 14px" onclick="cp($('pv${id}').textContent)">Copiar código</button><div class="mut" style="font-size:13px;margin-top:8px">WhatsApp → Aparelhos conectados → Conectar um aparelho → Conectar com número de telefone → escreve o código.</div></div></div><div class="card"><pre id="lp${id}" style="height:55vh;max-height:none;white-space:pre-wrap;word-break:break-word;margin:0 0 8px">A carregar...</pre><div class="row" style="flex-wrap:nowrap"><input id="lc${id}" placeholder="Comando (ex: .code 258...)" onkeydown="if(event.key==='Enter')send('${id}')"><button class="t" style="flex:0 0 90px" onclick="send('${id}')">Enviar</button></div></div>
+ <div class="card"><b>Conectar ao WhatsApp</b><div class="mut" style="font-size:13px;margin:4px 0">Envia o ZIP do bot (aba Arquivos). O bot liga sozinho e o código de pareamento ou o QR aparece aqui automaticamente, conforme o que o teu bot fizer.</div><div id="pi${id}" style="font-weight:700;margin:6px 0">⏳ A aguardar o bot...</div>
+ <div id="qr${id}" class="hide" style="text-align:center;margin-top:10px;padding:12px;border:1px dashed var(--teal);border-radius:12px"><div class="mut" style="font-size:13px">Escaneia: WhatsApp → Aparelhos conectados → Conectar um aparelho</div><canvas id="qc${id}" style="max-width:100%;background:#fff;margin:8px 0;border-radius:8px"></canvas><button class="g" onclick="qrInv('${id}')">Não lê? Inverter cores</button></div>
+  <div id="pc${id}" class="hide" style="text-align:center;margin-top:10px;padding:12px;border:1px dashed var(--teal);border-radius:12px"><div class="mut" style="font-size:13px">O teu código de conexão</div><div id="pv${id}" style="font-size:30px;font-weight:800;letter-spacing:3px;margin:6px 0">—</div><button class="g" style="width:auto;padding:6px 14px" onclick="cp($('pv${id}').textContent)">Copiar código</button><div class="mut" style="font-size:13px;margin-top:8px">WhatsApp → Aparelhos conectados → Conectar um aparelho → Conectar com número de telefone → escreve o código.</div></div></div><div class="card"><pre id="lp${id}" style="height:55vh;max-height:none;white-space:pre-wrap;word-break:break-word;margin:0 0 8px">A carregar...</pre><div class="row" style="flex-wrap:nowrap"><input id="lc${id}" placeholder="Comando (ex: .code 258...)" onkeydown="if(event.key==='Enter')send('${id}')"><button class="t" style="flex:0 0 90px" onclick="send('${id}')">Enviar</button></div></div>
  <div class="card"><div class="row"><div class="rs"><small>RAM</small><b id="rm${id}">—</b><div class="bar"><i id="rmb${id}"></i></div></div><div class="rs"><small>CPU</small><b id="cp${id}">—</b><div class="bar"><i id="cpb${id}"></i></div></div><div class="rs"><small>Disco</small><b id="dk${id}">—</b><div class="bar"><i id="dkb${id}"></i></div></div></div></div>
  </div>
 
@@ -144,11 +170,23 @@ async function stats(i){try{const r=await fetch(`/api/servers/${i}/stats`,{heade
  set('rm',(r.online?fb(r.ramUsed):'0 MB')+' / '+fb(r.ramLimit),r.online?r.ramUsed/r.ramLimit*100:0);
  set('cp',(r.online?r.cpu.toFixed(1):'0.0')+' %',r.online?r.cpu:0);
  set('dk',fb(r.diskUsed)+(r.diskFree?' / '+fb(r.diskUsed+r.diskFree):''),r.diskFree?r.diskUsed/(r.diskUsed+r.diskFree)*100:0)}catch{}}
-function showCode(i,t){const box=$('pc'+i);if(!box)return;let m=null,x;const re=/C[ÓO]DIGO[^\n]*?\b([A-Z0-9]{4}-[A-Z0-9]{4})\b/gi;while((x=re.exec(t)))m=x;
- if(!m||/(online|CONECTADO)/i.test(t.slice(m.index+m[0].length))){box.classList.add('hide');return}
- $('pv'+i).textContent=m[1].toUpperCase();box.classList.remove('hide')}
-async function pair(i){const el=$('pn'+i);let n=el.value.replace(/\D/g,'');if(n.length===9)n='258'+n;if(n.length<11)return note('Escreve o número com o código do país. Ex: 258841234567',1);
- const r=await api(`/api/servers/${i}/console`,{method:'POST',body:{cmd:'.code '+n}});if(r)note('A pedir o código... pode demorar até 1 minuto')}
+const stripA=t=>t.replace(/\x1b\[[0-9;]*m/g,''),CONN=/\b(online|conectado|connected|connection open|conexão aberta)\b/i,QRS={};
+function findCode(t){const L=stripA(t).split('\n');let m=null,at=-1;
+ for(let k=0;k<L.length;k++){if(!/(c[óo]digo|code|pairing|pareamento|emparelhamento)/i.test(L[k]))continue;
+  const r=/\b([A-Z0-9]{4}-[A-Z0-9]{4}|[A-Z0-9]{8})\b/.exec(L[k])||/^\W*([A-Z0-9]{4}-[A-Z0-9]{4}|[A-Z0-9]{8})\W*$/.exec(L[k+1]||'');if(r){m=r[1];at=k}}
+ return m&&!CONN.test(L.slice(at+1).join('\n'))?m:null}
+function findQR(t){const L=stripA(t).split('\n').map(x=>x.replace(/\r$/,''));let end=-1,start=-1;
+ for(let k=L.length-1;k>=0;k--){const ok=/^[█▀▄ ]{25,}$/.test(L[k])&&/[█▀▄]/.test(L[k]);if(end<0){if(ok)end=k}else if(!ok){start=k+1;break}}
+ if(end<0)return null;if(start<0)start=0;const B=L.slice(start,end+1);return B.length>=12?{B,after:L.slice(end+1).join('\n')}:null}
+function drawQR(i){const q=QRS[i],c=$('qc'+i);if(!q||!c)return;const B=q.B,W=Math.max(...B.map(x=>x.length)),s=Math.max(3,Math.floor(300/W));c.width=W*s;c.height=B.length*2*s;
+ const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';
+ B.forEach((ln,r)=>{for(let x=0;x<W;x++){const ch=ln[x]||' ';let top=ch==='█'||ch==='▀',bot=ch==='█'||ch==='▄';if(q.inv){top=!top;bot=!bot}
+  if(!top)g.fillRect(x*s,r*2*s,s,s);if(!bot)g.fillRect(x*s,(r*2+1)*s,s,s)}})}
+function qrInv(i){if(QRS[i]){QRS[i].inv=!QRS[i].inv;drawQR(i)}}
+function showCode(i,t){const box=$('pc'+i),qb=$('qr'+i);if(!box||!qb)return;const st=$('pi'+i);
+ const c=findCode(t);if(c){$('pv'+i).textContent=c.length===8?c.slice(0,4)+'-'+c.slice(4):c;box.classList.remove('hide')}else box.classList.add('hide');
+ const r=findQR(t);if(r&&!CONN.test(r.after)){const k=r.B.join('\n'),o=QRS[i];if(!o||o.k!==k){QRS[i]={B:r.B,k,inv:o?o.inv:false};drawQR(i)}qb.classList.remove('hide')}else qb.classList.add('hide');
+ if(st){const sh=!box.classList.contains('hide'),qh=!qb.classList.contains('hide');st.textContent=sh?'🔑 Código pronto: escreve-o no WhatsApp':qh?'📷 QR pronto: escaneia com o WhatsApp':CONN.test(stripA(t).split('\n').slice(-15).join('\n'))?'✔ Bot online':'⏳ A aguardar o bot... (pode demorar 1-3 min)'}}
 async function saveStartup(i){await api(`/api/servers/${i}/startup`,{method:'POST',body:{cmd:$('sc'+i).value,restartH:$('sr'+i).value,node:$('sv'+i).value}});note('Guardado ✔. Reinicie o servidor para aplicar.')}
 async function bkLoad(i){const r=await api(`/api/servers/${i}/backups`),box=$('bk'+i);if(!box||!r)return;box.textContent='';
  if(!r.items.length){const e=document.createElement('div');e.className='mut';e.style.padding='8px';e.textContent='Ainda sem backups.';box.append(e);return}
@@ -159,7 +197,7 @@ async function bkNew(i){note('A criar backup...');await api(`/api/servers/${i}/b
 async function bkDl(i,n){const r=await fetch(`/api/servers/${i}/backups/${n}/download`,{headers:{Authorization:'Bearer '+T}});if(!r.ok)return note('Erro '+r.status,1);const b=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);note('Download iniciado ✔')}
 async function bkRest(i,n){if(!confirm('Restaurar este backup? Os ficheiros atuais são substituídos.'))return;await api(`/api/servers/${i}/backups/${n}/restore`,{method:'POST'});note('Restaurado ✔. Já podes ligar o servidor.')}
 async function bkDel(i,n){if(!confirm('Apagar este backup?'))return;await api(`/api/servers/${i}/backups/${n}/delete`,{method:'POST'});bkLoad(i)}
-function startLogs(i){let first=true;const f=async()=>{try{const t=await fetch(`/api/servers/${i}/logs`,{headers:{Authorization:'Bearer '+T}}).then(r=>r.text());const p=$('lp'+i);if(!p)return;const b=first||p.scrollTop+p.clientHeight>=p.scrollHeight-30;p.textContent=t;if(b)p.scrollTop=p.scrollHeight;first=false;showCode(i,t)}catch{}};f();TI['l'+i]=setInterval(f,3000);TI['s'+i]=setInterval(()=>refresh(i),5000);stats(i);TI['t'+i]=setInterval(()=>stats(i),3000)}
+function startLogs(i){let first=true;const f=async()=>{if(document.hidden)return;try{const t=await fetch(`/api/servers/${i}/logs`,{headers:{Authorization:'Bearer '+T}}).then(r=>r.text());const p=$('lp'+i);if(!p)return;const b=first||p.scrollTop+p.clientHeight>=p.scrollHeight-30;p.textContent=t;if(b)p.scrollTop=p.scrollHeight;first=false;showCode(i,t)}catch{}};f();TI['l'+i]=setInterval(f,3000);TI['s'+i]=setInterval(()=>refresh(i),5000);stats(i);TI['t'+i]=setInterval(()=>stats(i),5000)}
 
 function dtab(n){[0,1,2,3,4,5].forEach(i=>{$('dt'+i).classList.toggle('on',i==n);$('d'+i).classList.toggle('hide',i!=n)});stopPolls();if(n==0)startLogs(CUR);if(n==1)files(CUR,'');if(n==2)stats(CUR);if(n==3)bkLoad(CUR)}
 
@@ -168,7 +206,7 @@ async function upl2(i,el){if(!el.files[0])return;const f=new FormData();f.append
 async function delS2(i){if(confirm('Apagar este servidor e todos os ficheiros? Não dá para desfazer.')){await api(`/api/servers/${i}/delete`,{method:'POST'});ctab(1)}}
 const planCardsPaid=()=>Object.entries(PL).filter(([k,p])=>p.price).map(([k,p],i)=>`<label><input type="radio" name="bpl" value="${k}" ${i==0?'checked':''}><b>${esc(p.name)}</b><b style="color:#2552a8">${p.price} MT</b><em>${p.ram} MB RAM</em></label>`).join('');
 async function bill(){const l=await srvs(),hs=await api('/api/payments');
- $('c2').innerHTML=(l.length?`<div class="card"><b>Pagar ou trocar de plano</b><label class="mut">Servidor</label><select id="bs">${l.map(s=>`<option value="${s.id}">${esc(s.name)} — ${esc(s.planName)}</option>`).join('')}</select><div class="plans" style="margin:8px 0">${planCardsPaid()}</div><p class="mut" style="white-space:pre-line">${esc(CFG.pay||'Peça ao dono os dados de pagamento.')}</p><input id="br" placeholder="Referência da transferência"><label class="mut">Comprovativo (foto)</label><input id="bf" type="file" accept="image/*"><button onclick="billSend()">Enviar comprovativo</button><p class="mut" style="font-size:13px">O dono confirma que o dinheiro entrou e o plano é ativado ou renovado.</p></div>`:'<p class="mut">Crie um servidor primeiro.</p>')
+ $('c2').innerHTML=(l.length?`<div class="card"><b>Pagar ou trocar de plano</b><div class="steps"><span>1 · Escolhe o plano</span><span>2 · Paga</span><span>3 · Envia o comprovativo</span><span>4 · Ativação</span></div><label class="mut">Servidor</label><select id="bs">${l.map(s=>`<option value="${s.id}">${esc(s.name)} — ${esc(s.planName)}</option>`).join('')}</select><div class="plans" style="margin:8px 0">${planCardsPaid()}</div><p class="mut paybox" style="white-space:pre-line">${esc(CFG.pay||'Peça ao dono os dados de pagamento.')}</p><input id="br" placeholder="Referência da transferência"><label class="mut">Comprovativo (foto)</label><input id="bf" type="file" accept="image/*"><button onclick="billSend()">Enviar comprovativo</button><p class="mut" style="font-size:13px">O dono confirma que o dinheiro entrou e o plano é ativado ou renovado.</p></div>`:'<p class="mut">Crie um servidor primeiro.</p>')
  +'<h2>Histórico</h2>'+((hs&&hs.length)?hs.map(p=>`<div class="card">${p.amount} MT · ${esc(p.server||'')} · ${esc((PL[p.plan]||{}).name||p.plan)}<br><span class="${p.status=='approved'?'on':p.status=='rejected'?'off':'mut'}">${p.status=='approved'?'✔ Aprovado':p.status=='rejected'?'✖ Rejeitado':'⏳ A aguardar aprovação'}</span> <span class="mut">${new Date(p.t).toLocaleDateString('pt-PT')}</span></div>`).join(''):'<p class="mut">Sem pagamentos ainda.</p>')}
 async function billSend(){const f=new FormData();f.append('plan',document.querySelector('[name=bpl]:checked').value);f.append('ref',$('br').value);if($('bf').files[0])f.append('proof',$('bf').files[0]);await api(`/api/servers/${$('bs').value}/pay`,{method:'POST',body:f});note('Comprovativo enviado. Aguarda aprovação do dono.');bill()}
 
@@ -192,10 +230,10 @@ function draw(){const q=($('q').value||'').toLowerCase();$('all').innerHTML='<tr
 async function pa(i,a){await api(`/api/owner/payments/${i}/${a}`,{method:'POST'});loadOwner()}
 async function oa(i,a){await api(`/api/owner/servers/${i}/${a}`,{method:'POST'});loadOwner()}
 async function bk(){const d=await api('/api/owner/backup');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download='portal-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click()}
-async function rs2(el){if(!el.files[0]||!confirm('Substituir todos os dados atuais pelo backup?'))return;const d=JSON.parse(await el.files[0].text());await api('/api/owner/restore',{method:'POST',body:{db:d}});note('Backup restaurado. Os clientes precisam enviar o ZIP dos bots de novo.');loadOwner()}
+async function rs2(el){if(!el.files[0]||!confirm('Substituir todos os dados atuais pelo backup?'))return;let d;try{d=JSON.parse(await el.files[0].text())}catch{return note('Ficheiro de backup inválido',1)}await api('/api/owner/restore',{method:'POST',body:{db:d}});note('Backup restaurado. Os clientes precisam enviar o ZIP dos bots de novo.');loadOwner()}
 let SK=[];
 async function loadSet(){const s=await api('/api/owner/settings');SK=Object.keys(s.plans);
- $('p5c').innerHTML=Object.entries(s.plans).map(([k,p])=>`<div class="card"><b>${badge(k)} ${p.name}</b><div class="row"><div>Nome<input id="n_${k}" value="${p.name}"></div><div>Dias<input id="d_${k}" type="number" value="${p.days}"></div><div>Preço (MT)<input id="p_${k}" type="number" value="${p.price}" ${k=='trial'?'disabled':''}></div><div>RAM (MB)<input id="r_${k}" type="number" value="${p.ram}"></div></div></div>`).join('')
+ $('p5c').innerHTML=Object.entries(s.plans).map(([k,p])=>`<div class="card"><b>${badge(k)} ${esc(p.name)}</b><div class="row"><div>Nome<input id="n_${k}" value="${esc(p.name)}"></div><div>Dias<input id="d_${k}" type="number" value="${p.days}"></div><div>Preço (MT)<input id="p_${k}" type="number" value="${p.price}" ${k=='trial'?'disabled':''}></div><div>RAM (MB)<input id="r_${k}" type="number" value="${p.ram}"></div></div></div>`).join('')
  +`<div class="card"><b>Dados de pagamento</b><div class="mut" style="font-size:13px">O cliente vê este texto na hora de pagar.</div><textarea id="payi" rows="4" style="width:100%;margin-top:6px;border-radius:10px;border:1px solid var(--line);background:#0b1226;color:var(--tx);padding:10px;font:inherit">${String(s.pay).replace(/</g,'&lt;')}</textarea></div>`+`<div class="card"><label class="chk"><input type="checkbox" id="phl" ${s.phoneLogin?'checked':''}> Permitir entrar com número</label><div class="mut" style="font-size:13px">Desligue quando o Google estiver a funcionar. Depois só entra com Google.</div></div>`+`<div class="card"><b>WhatsApp do suporte</b><input id="sup" value="${esc(s.support)}" placeholder="258857449489"></div>`}
 async function saveSet(){const plans={};SK.forEach(k=>plans[k]={name:$('n_'+k).value,days:$('d_'+k).value,price:$('p_'+k).value,ram:$('r_'+k).value});
  await api('/api/owner/settings',{method:'POST',body:{plans,pay:$('payi').value,phoneLogin:$('phl').checked,support:$('sup').value}});PL=await fetch('/api/plans').then(r=>r.json());CFG=await fetch('/api/config').then(r=>r.json());note('Guardado ✔');loadSet()}
