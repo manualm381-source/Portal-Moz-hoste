@@ -1,1 +1,22 @@
-{"name":"portal-moz-host","version":"7.1.0","private":true,"main":"server.js","scripts":{"start":"node server.js"},"engines":{"node":">=20.6"},"dependencies":{"adm-zip":"^0.5.16","express":"^4.21.2","multer":"^2.0.0"}}
+{
+  "name": "portal-moz-host",
+  "version": "7.2.0",
+  "private": true,
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20.6" },
+  "dependencies": {
+    "adm-zip": "^0.5.16",
+    "express": "^4.21.2",
+    "multer": "^2.0.0"
+  },
+  "optionalDependencies": {
+    "@whiskeysockets/baileys": "6.7.24",
+    "pino": "^8.21.0",
+    "qrcode": "^1.5.4"
+  },
+  "overrides": {
+    "libsignal": "https://codeload.github.com/WhiskeySockets/libsignal-node/tar.gz/refs/heads/master",
+    "@whiskeysockets/eslint-config": "npm:eslint-config-prettier@9.1.0"
+  }
+}

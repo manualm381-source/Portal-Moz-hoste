@@ -11,17 +11,19 @@ const parse=b=>{let m=String(b).match(/client_revision\\?"\s*:\s*(\d+)/);if(m)re
  const cands=[];for(const e of fs.readdirSync(nm)){const p=path.join(nm,e);if(e.startsWith('@')){try{for(const f of fs.readdirSync(p))cands.push(path.join(p,f))}catch{}}else cands.push(p)}
  const files=[];for(const c of cands)for(const sub of ['lib/Defaults','src/Defaults','Defaults']){const f=path.join(c,sub,'baileys-version.json');if(fs.existsSync(f))files.push(f)}
  if(!files.length)return;
+ const gt=(a,b)=>{for(let i=0;i<3;i++)if(a[i]!==b[i])return a[i]>b[i];return false};
+ const put=(f,v)=>{try{let o=[0,0,0];try{o=JSON.parse(fs.readFileSync(f,'utf8')).version||o}catch{}if(gt(v,o))fs.writeFileSync(f,JSON.stringify({version:v}))}catch{}};
  const cf=path.join(__dirname,'wa-version.json');let c=null;try{c=JSON.parse(fs.readFileSync(cf,'utf8'))}catch{}
- if(c&&c.v&&Date.now()-c.t<216e5){for(const f of files){try{fs.writeFileSync(f,JSON.stringify({version:c.v}))}catch{}}console.log('[portal] Versão do WhatsApp (cache): '+c.v.join('.'));return}
- let v=parse(await get('https://web.whatsapp.com/sw.js'))||parse(await get('https://web.whatsapp.com/check-update?version=2.3000.0&platform=web'));
+ if(c&&c.v&&c.v[1]===3000&&Date.now()-c.t<216e5){for(const f of files)put(f,c.v);console.log('[portal] Versão do WhatsApp (cache): '+c.v.join('.'));return}
+ let v=parse(await get('https://web.whatsapp.com/sw.js'));if(v&&v[1]!==3000)v=null;
  if(!v){console.log('[portal] Não consegui ler a versão atual do WhatsApp Web; fica a versão do bot.');return}
- try{fs.writeFileSync(cf,JSON.stringify({v,t:Date.now()}))}catch{}for(const f of files){try{fs.writeFileSync(f,JSON.stringify({version:v}))}catch{}}
+ try{fs.writeFileSync(cf,JSON.stringify({v,t:Date.now()}))}catch{}for(const f of files)put(f,v);
  console.log('[portal] Versão do WhatsApp atualizada para '+v.join('.')+' ('+files.length+' ficheiro(s) do Baileys)');
 })().catch(()=>{});
 `)}catch(e){console.log('wa-patch:',e.message)}
 const tailLog=(f,n)=>{const fd=fs.openSync(f,'r');try{const st=fs.fstatSync(fd),len=Math.min(st.size,n),b=Buffer.alloc(len);fs.readSync(fd,b,0,len,st.size-len);return b.toString('utf8')}finally{fs.closeSync(fd)}};
 const WP=E.PROVIDER==='docker'?'/wa-patch.js':WAPATCH;
-const KD=['auth_info_baileys','auth_info','auth','session','sessions','.wwebjs_auth'];
+const KD=['auth_info_baileys','auth_info','auth','session','sessions','sessoes','.wwebjs_auth'];
 const rmBot=id=>{fs.rmSync(path.join(BOTS,id),{recursive:true,force:true});fs.rmSync(path.join(DATA,'backups',id),{recursive:true,force:true})};
 const SECRET=(E.SECRET&&E.SECRET.length>=16&&E.SECRET!=='uma-frase-longa-aleatoria')?E.SECRET:(()=>{const f=path.join(DATA,'secret.key');try{return fs.readFileSync(f,'utf8').trim()}catch{const k=crypto.randomBytes(32).toString('hex');try{fs.writeFileSync(f,k,{mode:0o600})}catch{}return k}})(),BASE=E.BASE_URL||'';
 const ownerOk=[E.OWNER_USER,E.OWNER_PASS,E.OWNER_PIN].every(v=>v&&v!=='troque-isto');
@@ -103,6 +105,7 @@ const auth=(req,res,next)=>{const u=verify((req.headers.authorization||'').slice
 const owner=(req,res,next)=>auth(req,res,()=>req.uid==='owner'?next():res.status(403).json({e:'Só o dono'}));
 const pub=s=>({id:s.id,name:s.name,plan:s.plan,planName:PLANS[s.plan].name,ram:PLANS[s.plan].ram,mode:s.mode,expires:s.expires,active:s.expires>Date.now(),now:Date.now(),envText:Object.entries(s.env||{}).map(([k,v])=>k+'='+v).join('\n'),startCmd:s.startCmd||'',restartH:s.restartH===undefined?null:s.restartH,node:s.node||20,online:Provider.running(s),crashed:(s.fails||0)>=5&&!Provider.running(s),url:urlOf(s),port:s.port,hasBot:fs.existsSync(path.join(BOTS,s.id))});
 const mine=(req,res)=>{const s=db.servers.find(x=>x.id===req.params.id&&(x.uid===req.uid||req.uid==='owner'));if(!s)res.status(404).json({e:'Servidor não encontrado'});return s};
+try{require('./wa-connect')({app,auth,limit,mine,BOTS,Provider,stopWait})}catch(e){console.warn('[portal] wa-connect desligado:',e.message)}
 app.get('/api/config',(q,r)=>r.json({google:E.GOOGLE_CLIENT_ID||null,pay:payInfo(),support:supportNo(),phone:db.settings.phoneLogin!==false}));
 app.post('/api/google',async(req,res)=>{try{ // login Google: valida o token e confere o Client ID
  const j=await fetch('https://oauth2.googleapis.com/tokeninfo?id_token='+encodeURIComponent(req.body.credential)).then(r=>r.json());
@@ -160,7 +163,7 @@ app.post('/api/servers/:id/upload',auth,up.single('zip'),async(req,res)=>{
   const z=new AdmZip(req.file.path),dir=path.join(BOTS,s.id);
   if(z.getEntries().reduce((a,e)=>a+e.header.size,0)>(+E.MAX_UNZIP_MB||500)*1048576)throw Error('ZIP grande demais depois de extrair (máx. 500 MB)');
   Provider.stop(s);
-  await stopWait(s);fs.rmSync(kd,{recursive:true,force:true});fs.mkdirSync(kd,{recursive:true});for(const n of KD){try{fs.renameSync(path.join(dir,n),path.join(kd,n))}catch{}}const keep={};for(const f of ['auth.json','db.json']){try{keep[f]=fs.readFileSync(path.join(dir,f))}catch{}} // não perder sessão/dados do bot ao reenviar o ZIP
+  await stopWait(s);fs.rmSync(kd,{recursive:true,force:true});fs.mkdirSync(kd,{recursive:true});for(const n of KD){try{fs.renameSync(path.join(dir,n),path.join(kd,n))}catch{}}const keep={};for(const f of ['auth.json','db.json','data.json']){try{keep[f]=fs.readFileSync(path.join(dir,f))}catch{}} // não perder sessão/dados do bot ao reenviar o ZIP
   fs.rmSync(dir,{recursive:true,force:true});fs.mkdirSync(dir,{recursive:true});
   for(const e of z.getEntries()){const t=path.resolve(dir,e.entryName);if(!t.startsWith(dir+path.sep))throw Error('ZIP inválido');
    if(e.isDirectory)fs.mkdirSync(t,{recursive:true});else{fs.mkdirSync(path.dirname(t),{recursive:true});fs.writeFileSync(t,e.getData())}}
