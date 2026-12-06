@@ -20,6 +20,7 @@ button{background:var(--ac);border:0;font-weight:700;cursor:pointer}button.g{bac
 .on{color:var(--ok)}.off{color:var(--bad)}.drop{border:2px dashed var(--line);border-radius:12px;padding:12px;margin:8px 0}
 .tbl{overflow:auto}table{width:100%;border-collapse:collapse;min-width:560px}th{text-align:left;color:var(--mut);font-size:13px;padding:8px}td{padding:10px 8px;border-top:1px solid var(--line)}
 .own details{display:none}pre{background:#070b17;padding:10px;border-radius:10px;overflow:auto;max-height:220px;font-size:12px}.chk{display:flex;gap:8px;align-items:center}.chk input{width:auto}
+.bar{height:6px;border-radius:99px;background:#1a2748;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;width:0;background:var(--teal);transition:width .5s}.rs{flex:1;min-width:120px}.rs small{color:var(--mut);display:block;font-size:12px}.rs b{font-size:15px}
 </style></head><body>
 <header><div class="logo"><i>▮</i>PORTAL MZ HOST <small style="color:#8f9bbd;font-weight:400;font-size:12px">v7</small></div><button class="g" id="out" style="width:auto;margin:0" onclick="logout()">Sair</button></header>
 <main><div id="msg" class="card hide"></div>
@@ -111,19 +112,58 @@ async function newSrv(){if(!$('tos').checked)return note('Aceita os Termos de Us
 const hd=s=>{$('dh').innerHTML=`<div class="${s.online?'on':'off'}">● ${s.online?'Online':s.crashed?'Parado por erro: veja o Console':'Offline'}</div><div class="cd" data-t="${s.expires}" style="font-weight:700;margin:4px 0">${fmt(s.expires)}</div>`};
 async function refresh(i){const s=(await srvs()).find(x=>x.id===i);if(s&&$('dh'))hd(s)}
 async function openSrv(id){const s=(await srvs()).find(x=>x.id===id);if(!s)return;CUR=id;stopPolls();[0,1,2,3,4].forEach(i=>$('c'+i).classList.add('hide'));$('cd').classList.remove('hide');
+
  const ta='width:100%;margin:6px 0;border-radius:10px;border:1px solid var(--line);background:#0b1226;color:var(--tx);padding:10px;font:inherit';
+
  $('cd').innerHTML=`<button class="g" style="width:auto" onclick="ctab(1)">‹ Voltar</button>
+
  <div class="card" style="margin-top:8px"><b style="font-size:18px">${esc(s.name)}</b> ${badge(s.plan)} <span class="mut">${s.ram}MB</span><div id="dh"></div><div style="word-break:break-all;margin:6px 0">🌐 <a style="color:#60a5fa" href="${esc(s.url)}" target="_blank">${esc(s.url)}</a> <button class="g" style="width:auto;padding:4px 10px;margin:0 0 0 6px" onclick="cp('${esc(s.url)}')">Copiar</button></div></div>
- <div class="tabs"><button id="dt0" class="on" onclick="dtab(0)">Conectar o bot</button><button id="dt1" onclick="dtab(1)">Arquivos</button><button id="dt2" onclick="dtab(2)">Variáveis</button></div>
- <div id="d0"><div class="card"><b>1. Enviar o bot</b><div class="mut" style="font-size:13px">Ficheiro ZIP (máx. 100MB). É descompactado sozinho.${s.hasBot?' ✔ já enviado':''}</div><input type="file" accept=".zip" onchange="upl2('${id}',this)"></div>
- <div class="card"><b>2. Ligar</b><div class="row"><button class="ok" onclick="dact('${id}','start')">Ligar</button><button class="r" onclick="dact('${id}','stop')">Parar</button><button class="g" onclick="dact('${id}','restart')">Reiniciar</button></div><div class="mut" style="font-size:13px">Instala os pacotes e arranca sozinho. Reiniciar mantém a sessão do bot.</div></div>
- <div class="card"><b>3. Console</b><div id="lg${id}" class="hide"><pre id="lp${id}" style="max-height:300px">A carregar...</pre><div class="row"><input id="lc${id}" placeholder="Comando (ex: .code 258...)"><button class="t" style="flex:0 0 90px" onclick="send('${id}')">Enviar</button></div></div></div></div>
- <div id="d1" class="hide"><div id="fl${id}" class="card"></div></div>
- <div id="d2" class="hide"><div class="card"><b>Variáveis do bot</b><div class="mut" style="font-size:13px">Tokens e chaves, uma por linha: CHAVE=valor. Reinicie para aplicar.</div><textarea id="ev${id}" rows="5" style="${ta}">${esc(s.envText)}</textarea><button onclick="saveEnv('${id}')">Guardar variáveis</button></div>
- <button class="r" onclick="delS2('${id}')">Apagar servidor</button></div>`;
- hd(s);dtab(0)}
-function dtab(n){[0,1,2].forEach(i=>{$('dt'+i).classList.toggle('on',i==n);$('d'+i).classList.toggle('hide',i!=n)});const e=$('lg'+CUR),open=e&&!e.classList.contains('hide');
- if(n==0&&e&&!open)logs(CUR);if(n!=0&&open)logs(CUR);if(n==1)files(CUR,'')}
+
+ <div class="tabs"><button id="dt0" class="on" onclick="dtab(0)">Console</button><button id="dt1" onclick="dtab(1)">Arquivos</button><button id="dt2" onclick="dtab(2)">Arranque</button><button id="dt3" onclick="dtab(3)">Backups</button><button id="dt4" onclick="dtab(4)">Variáveis</button><button id="dt5" onclick="dtab(5)">Definições</button></div>
+
+ <div id="d0"><div class="card"><div class="row"><button class="ok" onclick="dact('${id}','start')">▶ Ligar</button><button class="g" onclick="dact('${id}','restart')">↻ Reiniciar</button><button class="r" onclick="dact('${id}','stop')">■ Parar</button></div></div>
+ <div class="card"><div class="row"><div class="rs"><small>RAM</small><b id="rm${id}">—</b><div class="bar"><i id="rmb${id}"></i></div></div><div class="rs"><small>CPU</small><b id="cp${id}">—</b><div class="bar"><i id="cpb${id}"></i></div></div><div class="rs"><small>Disco</small><b id="dk${id}">—</b><div class="bar"><i id="dkb${id}"></i></div></div></div></div>
+ <div class="card"><pre id="lp${id}" style="height:55vh;max-height:none;white-space:pre-wrap;word-break:break-word;margin:0 0 8px">A carregar...</pre><div class="row" style="flex-wrap:nowrap"><input id="lc${id}" placeholder="Comando (ex: .code 258...)" onkeydown="if(event.key==='Enter')send('${id}')"><button class="t" style="flex:0 0 90px" onclick="send('${id}')">Enviar</button></div></div>
+ <div class="card"><b>Conectar ao WhatsApp</b><div class="mut" style="font-size:13px;margin:4px 0">Liga o bot, escreve o número do WhatsApp (com 258) e toca em Gerar código.</div><div class="row" style="flex-wrap:nowrap"><input id="pn${id}" type="tel" inputmode="numeric" placeholder="258841234567" onkeydown="if(event.key==='Enter')pair('${id}')"><button class="ok" style="flex:0 0 130px" onclick="pair('${id}')">Gerar código</button></div>
+ <div id="pc${id}" class="hide" style="text-align:center;margin-top:10px;padding:12px;border:1px dashed var(--teal);border-radius:12px"><div class="mut" style="font-size:13px">O teu código de conexão</div><div id="pv${id}" style="font-size:30px;font-weight:800;letter-spacing:3px;margin:6px 0">—</div><button class="g" style="width:auto;padding:6px 14px" onclick="cp($('pv${id}').textContent)">Copiar código</button><div class="mut" style="font-size:13px;margin-top:8px">WhatsApp → Aparelhos conectados → Conectar um aparelho → Conectar com número de telefone → escreve o código.</div></div></div></div>
+
+ <div id="d1" class="hide"><div class="card"><b>Enviar o bot (ZIP)</b><div class="mut" style="font-size:13px">Máx. 100MB. É descompactado sozinho.${s.hasBot?' ✔ já enviado':''}</div><input type="file" accept=".zip" onchange="upl2('${id}',this)"></div><div id="fl${id}" class="card"></div></div>
+
+ <div id="d2" class="hide"><div class="card"><b>Comando de arranque</b><div class="mut" style="font-size:13px">Deixa vazio para o portal escolher sozinho (npm start, node index.js ou python).</div><input id="sc${id}" value="${esc(s.startCmd)}" placeholder="automático (ex: node index.js)"><b style="display:block;margin-top:10px">Versão do Node</b><select id="sv${id}"><option value="18">Node 18</option><option value="20">Node 20</option><option value="22">Node 22</option></select><div class="mut" id="sn${id}" style="font-size:12px;margin-bottom:6px"></div><b style="display:block;margin-top:10px">Reiniciar automaticamente (horas)</b><input id="sr${id}" type="number" min="0" max="168" value="${s.restartH===null?'':s.restartH}" placeholder="padrão do portal"><div class="mut" style="font-size:12px;margin-bottom:6px">0 = nunca reiniciar sozinho.</div><button onclick="saveStartup('${id}')">Guardar</button></div></div>
+
+ <div id="d3" class="hide"><div class="card"><b>Backups</b><div class="mut" style="font-size:13px;margin:4px 0 8px">Guarda os ficheiros do bot, incluindo a sessão do WhatsApp (sem node_modules). Ficam os 3 mais recentes. No Render grátis os backups também se apagam quando o portal atualiza: baixa para o telemóvel.</div><button class="ok" onclick="bkNew('${id}')">＋ Criar backup agora</button></div><div id="bk${id}"></div></div>
+
+ <div id="d4" class="hide"><div class="card"><b>Variáveis do bot</b><div class="mut" style="font-size:13px">Tokens e chaves, uma por linha: CHAVE=valor. Reinicie para aplicar.</div><textarea id="ev${id}" rows="8" style="${ta}">${esc(s.envText)}</textarea><button onclick="saveEnv('${id}')">Guardar variáveis</button></div></div>
+
+ <div id="d5" class="hide"><div class="card"><b>Informações</b><div class="mut" style="margin-top:6px;line-height:1.8">Plano: ${esc(s.planName)}<br>RAM: ${s.ram} MB<br>Porta: ${esc(s.port)}<br>ID: ${esc(s.id)}</div></div><div class="card"><b>Zona perigosa</b><div class="mut" style="font-size:13px">Apaga o servidor e todos os ficheiros. Não dá para desfazer.</div><button class="r" onclick="delS2('${id}')">Apagar servidor</button></div></div>`;
+
+ hd(s);$('sv'+id).value=s.node||20;dtab(0)}
+
+const fb=n=>n>=1073741824?(n/1073741824).toFixed(2)+' GB':n>=1048576?(n/1048576).toFixed(0)+' MB':(n/1024).toFixed(0)+' KB';
+async function stats(i){try{const r=await fetch(`/api/servers/${i}/stats`,{headers:{Authorization:'Bearer '+T}}).then(x=>x.json());if(!r)return;const sn=$('sn'+i);if(sn){sn.textContent='Node do servidor: '+r.nodeVersion+(r.docker?'':' (nesta hospedagem usa a versão do Render; define NODE_VERSION)');const sv=$('sv'+i);if(sv)sv.disabled=!r.docker}if(!$('rm'+i))return;
+ const set=(k,txt,pct)=>{$(k+i).textContent=txt;const b=$(k+'b'+i);pct=Math.max(0,Math.min(100,pct||0));b.style.width=pct+'%';b.style.background=pct>85?'var(--bad)':pct>65?'var(--warn)':'var(--teal)'};
+ set('rm',(r.online?fb(r.ramUsed):'0 MB')+' / '+fb(r.ramLimit),r.online?r.ramUsed/r.ramLimit*100:0);
+ set('cp',(r.online?r.cpu.toFixed(1):'0.0')+' %',r.online?r.cpu:0);
+ set('dk',fb(r.diskUsed)+(r.diskFree?' / '+fb(r.diskUsed+r.diskFree):''),r.diskFree?r.diskUsed/(r.diskUsed+r.diskFree)*100:0)}catch{}}
+function showCode(i,t){const box=$('pc'+i);if(!box)return;let m=null,x;const re=/C[ÓO]DIGO[^\n]*?\b([A-Z0-9]{4}-[A-Z0-9]{4})\b/gi;while((x=re.exec(t)))m=x;
+ if(!m||/(online|CONECTADO)/i.test(t.slice(m.index+m[0].length))){box.classList.add('hide');return}
+ $('pv'+i).textContent=m[1].toUpperCase();box.classList.remove('hide')}
+async function pair(i){const el=$('pn'+i);let n=el.value.replace(/\D/g,'');if(n.length===9)n='258'+n;if(n.length<11)return note('Escreve o número com o código do país. Ex: 258841234567',1);
+ const r=await api(`/api/servers/${i}/console`,{method:'POST',body:{cmd:'.code '+n}});if(r)note('A pedir o código... pode demorar até 1 minuto')}
+async function saveStartup(i){await api(`/api/servers/${i}/startup`,{method:'POST',body:{cmd:$('sc'+i).value,restartH:$('sr'+i).value,node:$('sv'+i).value}});note('Guardado ✔. Reinicie o servidor para aplicar.')}
+async function bkLoad(i){const r=await api(`/api/servers/${i}/backups`),box=$('bk'+i);if(!box||!r)return;box.textContent='';
+ if(!r.items.length){const e=document.createElement('div');e.className='mut';e.style.padding='8px';e.textContent='Ainda sem backups.';box.append(e);return}
+ r.items.forEach(b=>{const c=document.createElement('div');c.className='card';const t=document.createElement('div');t.textContent='💾 '+new Date(b.t).toLocaleString('pt-PT')+' · '+fmtSz(b.size);const row=document.createElement('div');row.className='row';row.style.marginTop='8px';
+  const mk=(l,cl,f)=>{const x=document.createElement('button');x.className=cl;x.textContent=l;x.onclick=f;return x};
+  row.append(mk('⬇ Baixar','g',()=>bkDl(i,b.name)),mk('↩ Restaurar','ok',()=>bkRest(i,b.name)),mk('Apagar','r',()=>bkDel(i,b.name)));c.append(t,row);box.append(c)})}
+async function bkNew(i){note('A criar backup...');await api(`/api/servers/${i}/backups`,{method:'POST'});note('Backup criado ✔');bkLoad(i)}
+async function bkDl(i,n){const r=await fetch(`/api/servers/${i}/backups/${n}/download`,{headers:{Authorization:'Bearer '+T}});if(!r.ok)return note('Erro '+r.status,1);const b=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);note('Download iniciado ✔')}
+async function bkRest(i,n){if(!confirm('Restaurar este backup? Os ficheiros atuais são substituídos.'))return;await api(`/api/servers/${i}/backups/${n}/restore`,{method:'POST'});note('Restaurado ✔. Já podes ligar o servidor.')}
+async function bkDel(i,n){if(!confirm('Apagar este backup?'))return;await api(`/api/servers/${i}/backups/${n}/delete`,{method:'POST'});bkLoad(i)}
+function startLogs(i){let first=true;const f=async()=>{try{const t=await fetch(`/api/servers/${i}/logs`,{headers:{Authorization:'Bearer '+T}}).then(r=>r.text());const p=$('lp'+i);if(!p)return;const b=first||p.scrollTop+p.clientHeight>=p.scrollHeight-30;p.textContent=t;if(b)p.scrollTop=p.scrollHeight;first=false;showCode(i,t)}catch{}};f();TI['l'+i]=setInterval(f,3000);TI['s'+i]=setInterval(()=>refresh(i),5000);stats(i);TI['t'+i]=setInterval(()=>stats(i),3000)}
+
+function dtab(n){[0,1,2,3,4,5].forEach(i=>{$('dt'+i).classList.toggle('on',i==n);$('d'+i).classList.toggle('hide',i!=n)});stopPolls();if(n==0)startLogs(CUR);if(n==1)files(CUR,'');if(n==2)stats(CUR);if(n==3)bkLoad(CUR)}
+
 async function dact(i,a){await api(`/api/servers/${i}/${a}`,{method:'POST'});note(a=='stop'?'Parado':'A ligar...');setTimeout(()=>refresh(i),1500);setTimeout(()=>refresh(i),6000)}
 async function upl2(i,el){if(!el.files[0])return;const f=new FormData();f.append('zip',el.files[0]);await api(`/api/servers/${i}/upload`,{method:'POST',body:f});note('Bot enviado. Já podes ligar.')}
 async function delS2(i){if(confirm('Apagar este servidor e todos os ficheiros? Não dá para desfazer.')){await api(`/api/servers/${i}/delete`,{method:'POST'});ctab(1)}}

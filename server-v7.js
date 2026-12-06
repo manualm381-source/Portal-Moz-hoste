@@ -2,6 +2,7 @@
 const express=require('express'),multer=require('multer'),AdmZip=require('adm-zip'),fs=require('fs'),path=require('path'),crypto=require('crypto'),os=require('os'),net=require('net'),http=require('http'),{spawn,execFile}=require('child_process');
 const E=process.env,DATA=E.DATA_DIR||path.join(__dirname,'data'),BOTS=path.join(DATA,'bots'),PROOFS=path.join(DATA,'proofs'),TMP=path.join(DATA,'tmp');
 [BOTS,PROOFS,TMP].forEach(d=>fs.mkdirSync(d,{recursive:true}));
+const rmBot=id=>{fs.rmSync(path.join(BOTS,id),{recursive:true,force:true});fs.rmSync(path.join(DATA,'backups',id),{recursive:true,force:true})};
 const SECRET=E.SECRET||crypto.randomBytes(32).toString('hex'),BASE=E.BASE_URL||'';
 const PLANS={owner:{name:'Dono',days:0,price:0,ram:0},trial:{name:'Teste 1 dia',days:1,price:0,ram:256},d7:{name:'7 dias',days:7,price:40,ram:256},d15:{name:'15 dias',days:15,price:85,ram:512},d30:{name:'30 dias',days:30,price:180,ram:1024}};
 // ---- base de dados (JSON; troque por Postgres/SQLite quando crescer)
@@ -35,10 +36,11 @@ const Local={
    const run=pj.scripts&&pj.scripts.start?'npm start':pj.main&&/^[\w./-]+$/.test(pj.main)&&has(pj.main)?'node '+pj.main:has('index.js')?'node index.js':has('server.js')?'node server.js':has('bot.js')?'node bot.js':null;
    if(run)cmd='(test node_modules -nt package.json || npm install --omit=dev --no-audit --no-fund) && '+run}
   else{const py=['main.py','bot.py','app.py'].find(has);if(py)cmd=(has('requirements.txt')?'(pip install -r requirements.txt --break-system-packages || pip install -r requirements.txt) && ':'')+'python3 '+py;else if(has('index.js'))cmd='node index.js'}
-  if(!cmd)throw Error('Não encontrei package.json, index.js ou main.py');
+  if(s.startCmd){const inst=has('package.json')?'(test node_modules -nt package.json || npm install --omit=dev --no-audit --no-fund) && ':has('requirements.txt')?'(pip install -r requirements.txt --break-system-packages || pip install -r requirements.txt) && ':'';cmd=inst+s.startCmd}
+   if(!cmd)throw Error('Não encontrei package.json, index.js ou main.py');
   try{if(fs.statSync(path.join(dir,'.bot.log')).size>2e6)fs.truncateSync(path.join(dir,'.bot.log'))}catch{}
   const lf=fs.createWriteStream(path.join(dir,'.bot.log'),{flags:'a'});
-  const D=E.PROVIDER==='docker';const p=D?spawn('docker',['run','--rm','-i','--name','pmh-'+s.id,...(PLANS[s.plan].ram?['--memory='+PLANS[s.plan].ram+'m','--cpus='+(E.BOT_CPUS||'0.5')]:[]),'--pids-limit=256','--user',process.getuid()+':'+process.getgid(),'-e','HOME=/app','-p','127.0.0.1:'+s.port+':'+s.port,...Object.entries(s.env||{}).flatMap(([k,v])=>['-e',k+'='+v]),'-e','PORT='+s.port,'-e','SERVER_URL='+urlOf(s),'-e','PUBLIC_URL='+urlOf(s),'-v',dir+':/app','-w','/app','node:20-bookworm','sh','-c',cmd]):sh(cmd);p.stdout.pipe(lf,{end:false});p.stderr.pipe(lf,{end:false});procs[s.id]=p;s.desired=true;s.startedAt=Date.now();save();
+  const D=E.PROVIDER==='docker';const p=D?spawn('docker',['run','--rm','-i','--name','pmh-'+s.id,...(PLANS[s.plan].ram?['--memory='+PLANS[s.plan].ram+'m','--cpus='+(E.BOT_CPUS||'0.5')]:[]),'--pids-limit=256','--user',process.getuid()+':'+process.getgid(),'-e','HOME=/app','-p','127.0.0.1:'+s.port+':'+s.port,...Object.entries(s.env||{}).flatMap(([k,v])=>['-e',k+'='+v]),'-e','PORT='+s.port,'-e','SERVER_URL='+urlOf(s),'-e','PUBLIC_URL='+urlOf(s),'-v',dir+':/app','-w','/app','node:'+([18,20,22].includes(s.node)?s.node:20)+'-bookworm','sh','-c',cmd]):sh(cmd);p.stdout.pipe(lf,{end:false});p.stderr.pipe(lf,{end:false});procs[s.id]=p;s.desired=true;s.startedAt=Date.now();save();
   p.on('exit',c=>{delete procs[s.id];lf.write(`\n[processo terminou: ${c}]\n`);
    const cur=db.servers.find(x=>x.id===s.id);
    if(cur&&cur.desired&&cur.mode==='auto'&&cur.expires>Date.now()){cur.fails=Date.now()-cur.startedAt<60000?(cur.fails||0)+1:0;
@@ -73,7 +75,7 @@ app.use(express.static(path.join(__dirname,'public')));
 const up=multer({dest:TMP,limits:{fileSize:(+E.MAX_ZIP_MB||100)*1024*1024}});
 const auth=(req,res,next)=>{const u=verify((req.headers.authorization||'').slice(7));if(!u)return res.status(401).json({e:'Sessão inválida'});req.uid=u;const x=db.users.find(y=>y.id===u);if(u!=='owner'&&!x)return res.status(401).json({e:'Sessão expirada. Entre outra vez.'});if(x)x.seen=Date.now();next()};
 const owner=(req,res,next)=>auth(req,res,()=>req.uid==='owner'?next():res.status(403).json({e:'Só o dono'}));
-const pub=s=>({id:s.id,name:s.name,plan:s.plan,planName:PLANS[s.plan].name,ram:PLANS[s.plan].ram,mode:s.mode,expires:s.expires,active:s.expires>Date.now(),now:Date.now(),envText:Object.entries(s.env||{}).map(([k,v])=>k+'='+v).join('\n'),online:Provider.running(s),crashed:(s.fails||0)>=5&&!Provider.running(s),url:urlOf(s),port:s.port,hasBot:fs.existsSync(path.join(BOTS,s.id))});
+const pub=s=>({id:s.id,name:s.name,plan:s.plan,planName:PLANS[s.plan].name,ram:PLANS[s.plan].ram,mode:s.mode,expires:s.expires,active:s.expires>Date.now(),now:Date.now(),envText:Object.entries(s.env||{}).map(([k,v])=>k+'='+v).join('\n'),startCmd:s.startCmd||'',restartH:s.restartH===undefined?null:s.restartH,node:s.node||20,online:Provider.running(s),crashed:(s.fails||0)>=5&&!Provider.running(s),url:urlOf(s),port:s.port,hasBot:fs.existsSync(path.join(BOTS,s.id))});
 const mine=(req,res)=>{const s=db.servers.find(x=>x.id===req.params.id&&(x.uid===req.uid||req.uid==='owner'));if(!s)res.status(404).json({e:'Servidor não encontrado'});return s};
 app.get('/api/config',(q,r)=>r.json({google:E.GOOGLE_CLIENT_ID||null,pay:payInfo(),support:supportNo(),phone:db.settings.phoneLogin!==false}));
 app.post('/api/google',async(req,res)=>{try{ // login Google: valida o token e confere o Client ID
@@ -86,7 +88,7 @@ app.post('/api/reset',limit,(req,res)=>{const{phone,code,password}=req.body,u=db
  if(!u||!u.reset||u.reset.exp<Date.now()||!eq(code,u.reset.code)||String(password||'').length<6)return res.status(400).json({e:'Código inválido ou expirado'});
  u.pass=hash(password);delete u.reset;save();res.json({ok:true})});
 app.post('/api/owner/users/:slug/delete',owner,(req,res)=>{const u=db.users.find(x=>x.slug===req.params.slug);if(!u)return res.sendStatus(404);
- db.servers.filter(s=>s.uid===u.id).forEach(s=>{Provider.stop(s);fs.rmSync(path.join(BOTS,s.id),{recursive:true,force:true})});
+ db.servers.filter(s=>s.uid===u.id).forEach(s=>{Provider.stop(s);rmBot(s.id)});
  db.servers=db.servers.filter(s=>s.uid!==u.id);db.users=db.users.filter(x=>x!==u);log('Conta apagada pelo dono: '+(u.phone||u.email));res.json({ok:true})});
 app.post('/api/owner/servers/:id/extend',owner,(req,res)=>{const s=db.servers.find(x=>x.id===req.params.id);if(!s)return res.sendStatus(404);
  const d=Math.min(Math.max(+req.body.days||0,0),365);s.expires=Math.max(s.expires,Date.now())+d*864e5;log(`+${d} dias em ${s.name}`);res.json({ok:true})});
@@ -154,7 +156,7 @@ app.post('/api/servers/:id/env',auth,(req,res)=>{const s=mine(req,res);if(!s)ret
  for(const l of String(req.body.text||'').split('\n').slice(0,40)){const m=l.match(/^\s*([A-Za-z_][A-Za-z0-9_]{0,40})\s*=\s*(.*)$/);if(!m)continue;if(BAD_ENV.test(m[1]))return res.status(400).json({e:'Nome reservado: '+m[1]});env[m[1]]=m[2].slice(0,500)}
  s.env=env;save();res.json({ok:true})});
 app.post('/api/servers/:id/delete',auth,(req,res)=>{const s=mine(req,res);if(!s)return;Provider.stop(s);
- setTimeout(()=>fs.rmSync(path.join(BOTS,s.id),{recursive:true,force:true}),6000);db.servers=db.servers.filter(x=>x!==s);log('Servidor apagado: '+s.name);res.json({ok:true})});
+ setTimeout(()=>rmBot(s.id),6000);db.servers=db.servers.filter(x=>x!==s);log('Servidor apagado: '+s.name);res.json({ok:true})});
 const safe=(s,rel,parentOnly)=>{const dir=path.join(BOTS,s.id);let rd;try{rd=fs.realpathSync(dir)}catch{return null}
  const t=path.resolve(dir,String(rel||''));if(t!==dir&&!t.startsWith(dir+path.sep))return null;
  try{const rp=fs.realpathSync(parentOnly?path.dirname(t):t);if(rp!==rd&&!rp.startsWith(rd+path.sep))return null}catch{return null}return t};
@@ -185,6 +187,45 @@ app.get('/api/owner/download-all',(req,res)=>{if(verify(req.query.t)!=='owner')r
  save();tarOut(res,['--exclude=node_modules','-C',DATA,'bots','db.json'],`portal-tudo-${new Date().toISOString().slice(0,10)}.tar.gz`)});
 app.get('/api/servers/:id/logs',auth,(req,res)=>{const s=mine(req,res);if(!s)return;
  try{res.type('text').send(fs.readFileSync(path.join(BOTS,s.id,'.bot.log'),'utf8').slice(-20000))}catch{res.type('text').send('Sem logs ainda')}});
+
+// ===== ESTATÍSTICAS DO SERVIDOR (RAM, CPU, disco) — como no Lunes =====
+const CLK=(()=>{try{return +require('child_process').execSync('getconf CLK_TCK').toString()||100}catch{return 100}})(),PAGE=(()=>{try{return +require('child_process').execSync('getconf PAGESIZE').toString()||4096}catch{return 4096}})();
+const cpuPrev={},duCache={};
+function procTree(root){ // soma RAM e tempo de CPU do processo do bot e de todos os filhos
+ const all={};try{for(const d of fs.readdirSync('/proc')){if(!/^\d+$/.test(d))continue;try{const st=fs.readFileSync('/proc/'+d+'/stat','utf8'),r=st.slice(st.lastIndexOf(')')+2).split(' ');all[d]={pp:r[1],cpu:(+r[11]+ +r[12])/CLK,rss:+r[21]*PAGE}}catch{}}}catch{return null}
+ let rss=0,cpu=0;const seen=new Set([String(root)]);let grow=true;
+ while(grow){grow=false;for(const [pid,x] of Object.entries(all))if(!seen.has(pid)&&seen.has(x.pp)){seen.add(pid);grow=true}}
+ for(const pid of seen)if(all[pid]){rss+=all[pid].rss;cpu+=all[pid].cpu}
+ return{rss,cpu}}
+const diskOf=dir=>new Promise(r=>{const c=duCache[dir];if(c&&Date.now()-c.t<20000)return r(c.v);execFile('du',['-sk',dir],{timeout:8000},(e,o)=>{const v=e?(c?c.v:0):(+String(o).split(/\s/)[0]||0)*1024;duCache[dir]={t:Date.now(),v};r(v)})});
+const machineMem=()=>{try{const m=fs.readFileSync('/sys/fs/cgroup/memory.max','utf8').trim();if(m!=='max')return +m}catch{}return os.totalmem()};
+app.get('/api/servers/:id/stats',auth,async(req,res)=>{const s=mine(req,res);if(!s)return;
+ const dir=path.join(BOTS,s.id),p=procs[s.id],plan=PLANS[s.plan].ram,out={nodeVersion:process.version,docker:E.PROVIDER==='docker',online:!!p,ramUsed:0,ramLimit:(plan?plan*1048576:machineMem()),cpu:0,cpuLimit:100,diskUsed:await diskOf(dir),diskFree:0};
+ try{const f=fs.statfsSync(DATA);out.diskFree=f.bavail*f.bsize;out.diskTotal=f.blocks*f.bsize}catch{}
+ if(p&&E.PROVIDER==='docker'){
+  await new Promise(r=>execFile('docker',['stats','--no-stream','--format','{{.MemUsage}}|{{.CPUPerc}}','pmh-'+s.id],{timeout:6000},(e,o)=>{if(!e){const[m,c]=String(o).trim().split('|'),n=+(m.match(/[\d.]+/)||[0])[0],u=(m.match(/[KMG]i?B/i)||['MB'])[0].toUpperCase();out.ramUsed=n*({KIB:1024,KB:1e3,MIB:1048576,MB:1e6,GIB:1073741824,GB:1e9}[u]||1048576);out.cpu=parseFloat(c)||0}r()}));
+ }else if(p&&p.pid){const t=procTree(p.pid);if(t){out.ramUsed=t.rss;const now=Date.now(),pr=cpuPrev[s.id];if(pr&&now>pr.t&&t.cpu>=pr.c)out.cpu=Math.min(400,(t.cpu-pr.c)/((now-pr.t)/1000)*100);cpuPrev[s.id]={t:now,c:t.cpu}}}
+ res.json(out)});
+
+// ===== ARRANQUE e BACKUPS por servidor =====
+const BKD=path.join(DATA,'backups');fs.mkdirSync(BKD,{recursive:true});
+const bkDir=id=>path.join(BKD,id),BKN=/^backup-\d{8}-\d{6}\.tar\.gz$/;
+const bkList=id=>{try{return fs.readdirSync(bkDir(id)).filter(n=>BKN.test(n)).map(n=>{const st=fs.statSync(path.join(bkDir(id),n));return{name:n,size:st.size,t:st.mtimeMs}}).sort((a,b)=>b.t-a.t)}catch{return[]}};
+app.post('/api/servers/:id/startup',auth,(req,res)=>{const s=mine(req,res);if(!s)return;
+ const c=String(req.body.cmd||'').trim();if(c.length>300||/[\r\n]/.test(c))return res.status(400).json({e:'Comando inválido (máx. 300 caracteres, numa só linha)'});
+ const h=req.body.restartH;let rh;if(h===''||h===null||h===undefined)rh=undefined;else{rh=Math.floor(+h);if(!(rh>=0&&rh<=168))return res.status(400).json({e:'Reinício automático: de 0 a 168 horas'})}
+ s.startCmd=c;if(rh===undefined)delete s.restartH;else s.restartH=rh;const nv=+req.body.node;if([18,20,22].includes(nv))s.node=nv;save();res.json(pub(s))});
+app.get('/api/servers/:id/backups',auth,(req,res)=>{const s=mine(req,res);if(!s)return;res.json({items:bkList(s.id)})});
+app.post('/api/servers/:id/backups',auth,(req,res)=>{const s=mine(req,res);if(!s)return;const dir=path.join(BOTS,s.id);if(!fs.existsSync(dir))return res.status(400).json({e:'Ainda não enviaste o bot'});
+ fs.mkdirSync(bkDir(s.id),{recursive:true});const d=new Date(),z=n=>String(n).padStart(2,'0'),name=`backup-${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.tar.gz`,f=path.join(bkDir(s.id),name);
+ execFile('tar',['czf',f,'--exclude=node_modules','--exclude=.bot.log','--exclude=.npm','--exclude=.cache','-C',dir,'.'],{timeout:120000},e=>{if(e){try{fs.rmSync(f,{force:true})}catch{}return res.status(500).json({e:'Falha ao criar o backup'})}
+  bkList(s.id).slice(3).forEach(b=>{try{fs.rmSync(path.join(bkDir(s.id),b.name),{force:true})}catch{}});res.json({ok:true,name})})});
+const bkFile=(req,res)=>{const s=mine(req,res);if(!s)return;if(!BKN.test(req.params.n)){res.sendStatus(400);return}const f=path.join(bkDir(s.id),req.params.n);if(!fs.existsSync(f)){res.sendStatus(404);return}return{s,f}};
+app.get('/api/servers/:id/backups/:n/download',auth,(req,res)=>{const b=bkFile(req,res);if(!b)return;res.download(b.f)});
+app.post('/api/servers/:id/backups/:n/delete',auth,(req,res)=>{const b=bkFile(req,res);if(!b)return;try{fs.rmSync(b.f,{force:true})}catch{}res.json({ok:true})});
+app.post('/api/servers/:id/backups/:n/restore',auth,(req,res)=>{const b=bkFile(req,res);if(!b)return;if(Provider.running(b.s))return res.status(400).json({e:'Pare o servidor antes de restaurar'});
+ const dir=path.join(BOTS,b.s.id);try{for(const x of fs.readdirSync(dir))if(x!=='.bot.log')fs.rmSync(path.join(dir,x),{recursive:true,force:true})}catch{}
+ fs.mkdirSync(dir,{recursive:true});execFile('tar',['xzf',b.f,'-C',dir],{timeout:120000},e=>e?res.status(500).json({e:'Falha ao restaurar o backup'}):res.json({ok:true}))});
 // ---- painel do dono
 app.get('/api/owner/overview',owner,(req,res)=>{
  const on=db.servers.filter(s=>Provider.running(s)).length,rev=db.payments.filter(p=>p.status==='approved').reduce((a,p)=>a+p.amount,0);
@@ -223,17 +264,17 @@ app.post('/api/owner/payments/:pid/:act(approve|reject)',owner,(req,res)=>{
 });
 app.post('/api/owner/servers/:id/:act(stop|delete)',owner,(req,res)=>{
  const s=db.servers.find(x=>x.id===req.params.id);if(!s)return res.sendStatus(404);Provider.stop(s);
- if(req.params.act==='delete'){db.servers=db.servers.filter(x=>x!==s);fs.rmSync(path.join(BOTS,s.id),{recursive:true,force:true});save()}res.json({ok:true});
+ if(req.params.act==='delete'){db.servers=db.servers.filter(x=>x!==s);rmBot(s.id);save()}res.json({ok:true});
 });
 // ---- anti-sono, memória, limpeza de contas inativas
 const restart=s=>{Provider.stop(s);setTimeout(()=>{try{Provider.start(s)}catch(x){log('Falha ao reiniciar '+s.name+': '+x.message)}},7000)};
 const RH=+(E.RESTART_HOURS||1);
-if(RH>0)setInterval(()=>db.servers.filter(s=>Provider.running(s)&&s.mode==='auto'&&s.plan!=='owner').forEach((s,i)=>setTimeout(()=>restart(s),i*10000)),RH*36e5);
+setInterval(()=>db.servers.filter(s=>Provider.running(s)&&s.mode==='auto'&&s.plan!=='owner').forEach((s,i)=>{const h=s.restartH!==undefined?s.restartH:RH;if(h>0&&Date.now()-s.startedAt>h*36e5)setTimeout(()=>restart(s),i*10000)}),6e4);
 const memPct=()=>{try{const r=f=>fs.readFileSync(f,'utf8').trim(),m=r('/sys/fs/cgroup/memory.max');return +r('/sys/fs/cgroup/memory.current')/(m==='max'?os.totalmem():+m)}catch{try{const m=fs.readFileSync('/proc/meminfo','utf8'),g=k=>+m.match(new RegExp(k+':\\s+(\\d+)'))[1];return 1-g('MemAvailable')/g('MemTotal')}catch{return 0}}};
-let lastR=0;setInterval(()=>{if(memPct()>0.88&&Date.now()-lastR>12e4){lastR=Date.now();const s=db.servers.filter(x=>Provider.running(x)).sort((a,b)=>a.startedAt-b.startedAt)[0];if(s){log('RAM alta: a reiniciar '+s.name);restart(s)}}},30000);
+const RAMP=+(E.RAM_RESTART_PCT||0);let lastR=0;setInterval(()=>{if(RAMP>0&&memPct()>RAMP&&Date.now()-lastR>12e4){lastR=Date.now();const s=db.servers.filter(x=>Provider.running(x)).sort((a,b)=>a.startedAt-b.startedAt)[0];if(s){log('RAM alta: a reiniciar '+s.name);restart(s)}}},30000);
 if(BASE)setInterval(()=>fetch(BASE+'/health').catch(()=>{}),4*60000); // Render grátis dorme após 15 min sem visitas
 const purge=()=>{const lim=Date.now()-15*864e5;db.users.filter(u=>(u.seen||u.created)<lim&&!db.servers.some(s=>s.uid===u.id&&Provider.running(s))).forEach(u=>{
- db.servers.filter(s=>s.uid===u.id).forEach(s=>fs.rmSync(path.join(BOTS,s.id),{recursive:true,force:true}));
+ db.servers.filter(s=>s.uid===u.id).forEach(s=>rmBot(s.id));
  db.servers=db.servers.filter(s=>s.uid!==u.id);db.users=db.users.filter(x=>x!==u);log('Conta inativa 15 dias apagada: '+(u.phone||u.email))});save()};
 purge();setInterval(purge,6*36e5);setInterval(()=>db.servers.forEach(s=>{try{const f=path.join(BOTS,s.id,'.bot.log');if(fs.statSync(f).size>5e6)fs.truncateSync(f)}catch{}}),36e5);setInterval(save,3e5);
 // ---- expiração + religar após reinício
