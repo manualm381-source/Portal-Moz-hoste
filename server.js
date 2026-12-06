@@ -2,6 +2,21 @@
 const express=require('express'),multer=require('multer'),AdmZip=require('adm-zip'),fs=require('fs'),path=require('path'),crypto=require('crypto'),os=require('os'),net=require('net'),http=require('http'),{spawn,execFile}=require('child_process');
 const E=process.env,DATA=E.DATA_DIR||path.join(__dirname,'data'),BOTS=path.join(DATA,'bots'),PROOFS=path.join(DATA,'proofs'),TMP=path.join(DATA,'tmp');
 [BOTS,PROOFS,TMP].forEach(d=>fs.mkdirSync(d,{recursive:true}));
+const WAPATCH=path.join(DATA,'wa-patch.js');try{fs.writeFileSync(WAPATCH,String.raw`// Portal Moz Host: o WhatsApp recusa versões antigas do Baileys. Atualiza a versão guardada dentro do Baileys instalado.
+const https=require('https'),fs=require('fs'),path=require('path');
+const get=u=>new Promise(r=>{const q=https.get(u,{timeout:9000,headers:{'User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'}},s=>{let d='';s.on('data',c=>d+=c);s.on('end',()=>r(d))});q.on('error',()=>r(''));q.on('timeout',()=>{q.destroy();r('')})});
+const parse=b=>{let m=String(b).match(/client_revision\\?"\s*:\s*(\d+)/);if(m)return[2,3000,+m[1]];m=String(b).match(/"currentVersion"\s*:\s*"(\d+)\.(\d+)\.(\d+)"/);return m?[+m[1],+m[2],+m[3]]:null};
+(async()=>{
+ const nm=path.join(process.cwd(),'node_modules');if(!fs.existsSync(nm))return;
+ const cands=[];for(const e of fs.readdirSync(nm)){const p=path.join(nm,e);if(e.startsWith('@')){try{for(const f of fs.readdirSync(p))cands.push(path.join(p,f))}catch{}}else cands.push(p)}
+ const files=[];for(const c of cands)for(const sub of ['lib/Defaults','src/Defaults','Defaults']){const f=path.join(c,sub,'baileys-version.json');if(fs.existsSync(f))files.push(f)}
+ if(!files.length)return;
+ let v=parse(await get('https://web.whatsapp.com/sw.js'))||parse(await get('https://web.whatsapp.com/check-update?version=2.3000.0&platform=web'));
+ if(!v){console.log('[portal] Não consegui ler a versão atual do WhatsApp Web; fica a versão do bot.');return}
+ for(const f of files){try{fs.writeFileSync(f,JSON.stringify({version:v}))}catch{}}
+ console.log('[portal] Versão do WhatsApp atualizada para '+v.join('.')+' ('+files.length+' ficheiro(s) do Baileys)');
+})().catch(()=>{});
+`)}catch(e){console.log('wa-patch:',e.message)}
 const rmBot=id=>{fs.rmSync(path.join(BOTS,id),{recursive:true,force:true});fs.rmSync(path.join(DATA,'backups',id),{recursive:true,force:true})};
 const SECRET=E.SECRET||crypto.randomBytes(32).toString('hex'),BASE=E.BASE_URL||'';
 const PLANS={owner:{name:'Dono',days:0,price:0,ram:0},trial:{name:'Teste 1 dia',days:1,price:0,ram:256},d7:{name:'7 dias',days:7,price:40,ram:256},d15:{name:'15 dias',days:15,price:85,ram:512},d30:{name:'30 dias',days:30,price:180,ram:1024}};
@@ -34,9 +49,9 @@ const Local={
   let cmd=null; // deteta sozinho como instalar e arrancar o bot
   if(has('package.json')){let pj={};try{pj=JSON.parse(fs.readFileSync(path.join(dir,'package.json'),'utf8'))}catch{}
    const run=pj.scripts&&pj.scripts.start?'npm start':pj.main&&/^[\w./-]+$/.test(pj.main)&&has(pj.main)?'node '+pj.main:has('index.js')?'node index.js':has('server.js')?'node server.js':has('bot.js')?'node bot.js':null;
-   if(run)cmd='(test node_modules -nt package.json || npm install --omit=dev --no-audit --no-fund) && '+run}
+   if(run)cmd='(test node_modules -nt package.json || npm install --omit=dev --no-audit --no-fund) && (node '+JSON.stringify(WAPATCH)+' || true) && '+run}
   else{const py=['main.py','bot.py','app.py'].find(has);if(py)cmd=(has('requirements.txt')?'(pip install -r requirements.txt --break-system-packages || pip install -r requirements.txt) && ':'')+'python3 '+py;else if(has('index.js'))cmd='node index.js'}
-  if(s.startCmd){const inst=has('package.json')?'(test node_modules -nt package.json || npm install --omit=dev --no-audit --no-fund) && ':has('requirements.txt')?'(pip install -r requirements.txt --break-system-packages || pip install -r requirements.txt) && ':'';cmd=inst+s.startCmd}
+  if(s.startCmd){const inst=has('package.json')?'(test node_modules -nt package.json || npm install --omit=dev --no-audit --no-fund) && ':has('requirements.txt')?'(pip install -r requirements.txt --break-system-packages || pip install -r requirements.txt) && ':'';cmd=inst+(has('package.json')?'(node '+JSON.stringify(WAPATCH)+' || true) && ':'')+s.startCmd}
    if(!cmd)throw Error('Não encontrei package.json, index.js ou main.py');
   try{if(fs.statSync(path.join(dir,'.bot.log')).size>2e6)fs.truncateSync(path.join(dir,'.bot.log'))}catch{}
   const lf=fs.createWriteStream(path.join(dir,'.bot.log'),{flags:'a'});
