@@ -1,6 +1,5 @@
 // wa-connect.js — Ligação do WhatsApp feita PELO PORTAL.
-// Gera o QR / código de pareamento no painel (não depende do que o bot escreve na consola),
-// e grava a sessão no formato que o bot espera. Mostra o código de erro real se o WhatsApp recusar.
+// Versão corrigida anti-405: finge ser macOS, não faz spam de retry, para no 405.
 const fs = require('fs'), path = require('path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -8,7 +7,7 @@ let BZ = null;
 const lib = () => {
   if (BZ) return BZ;
   try { BZ = require('@whiskeysockets/baileys'); }
-  catch { throw Error('O Baileys não está instalado no portal (o npm install falhou). Veja o log do deploy no Render.'); }
+  catch { throw Error('O Baileys não está instalado no portal (o npm install falhou). Veja o log do deploy.'); }
   return BZ;
 };
 const need = n => { try { return require(n); } catch { throw Error('Falta o pacote ' + n + ' no portal (npm install).'); } };
@@ -20,7 +19,7 @@ const FORMATS = {
   generic: 'Pasta auth_info_baileys (padrão)',
 };
 const HINT = {
-  405: 'O WhatsApp recusou a ligação: versão do WhatsApp Web antiga ou IP do servidor bloqueado.',
+  405: 'IP bloqueado pelo WhatsApp (405). PARA tudo, espera 2h e tenta só com QR. Não tentes de novo agora.',
   408: 'Tempo esgotado a falar com o WhatsApp: rede lenta ou bloqueada.',
   428: 'A ligação ao WhatsApp foi fechada.',
   440: 'Outro servidor/aparelho está a usar esta sessão.',
@@ -30,7 +29,6 @@ const HINT = {
   503: 'WhatsApp indisponível. Tente daqui a pouco.',
 };
 
-// Descobre o formato pelo conteúdo do bot já enviado (null = ainda não há bot)
 function detect(dir) {
   const has = f => fs.existsSync(path.join(dir, f));
   if (!has('package.json') && !has('index.js')) return null;
@@ -41,7 +39,6 @@ function detect(dir) {
   return 'generic';
 }
 
-// estado de autenticação em memória (mesmo formato que o Porta Moz e o Pantera Negra usam)
 function memAuth(Bz) {
   const creds = Bz.initAuthCreds(), keys = {};
   return {
@@ -73,7 +70,7 @@ function writeFormat(fmt, dir, A, num, Bz) {
   const js = o => JSON.stringify(o, Bz.BufferJSON.replacer);
   const fix = f => String(f).replace(/\//g, '__').replace(/:/g, '-');
   const atomic = (f, txt) => { fs.writeFileSync(f + '.tmp', txt); fs.renameSync(f + '.tmp', f); };
-  const multi = d => { // igual ao useMultiFileAuthState do Baileys
+  const multi = d => {
     fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true });
     fs.writeFileSync(path.join(d, 'creds.json'), js(A.creds));
     for (const t in A.keys) for (const id in A.keys[t]) fs.writeFileSync(path.join(d, fix(t + '-' + id) + '.json'), js(A.keys[t][id]));
@@ -92,7 +89,7 @@ function writeFormat(fmt, dir, A, num, Bz) {
   } else throw Error('Formato desconhecido: ' + fmt);
 }
 
-const S = new Map(); // id do servidor -> pedido de ligação
+const S = new Map();
 
 function begin(sid, o) {
   const old = S.get(sid);
@@ -112,7 +109,7 @@ async function run(st, o) {
   let version;
   try {
     const r = await Bz.fetchLatestBaileysVersion(); version = r.version;
-    st.L('Versão do WhatsApp Web: ' + version.join('.') + (r.isLatest === false ? ' (AVISO: não consegui ler a mais recente' + (r.error ? ': ' + r.error.message : '') + ')' : ''));
+    st.L('Versão do WhatsApp Web: ' + version.join('.'));
   } catch (e) { st.L('Não consegui ler a versão (' + e.message + '); uso a do Baileys'); }
 
   const A = memAuth(Bz);
@@ -127,10 +124,14 @@ async function run(st, o) {
   st.cancel = () => fail('Cancelado.');
 
   const connect = () => {
+    // CORRIGIDO: macOS Desktop em vez de Ubuntu - não parece VPS
     const me = sock = mk({
       version, auth: A.state, logger: pino({ level: 'silent' }),
-      browser: Bz.Browsers.ubuntu('Chrome'), printQRInTerminal: false,
+      browser: Bz.Browsers.macOS('Desktop'), printQRInTerminal: false,
       markOnlineOnConnect: false, syncFullHistory: false, generateHighQualityLinkPreview: false,
+      keepAliveIntervalMs: 30000,
+      connectTimeoutMs: 60000,
+      retryRequestDelayMs: 5000,
       getMessage: async () => undefined,
     });
     me.ev.on('connection.update', async u => {
@@ -142,7 +143,7 @@ async function run(st, o) {
           if (!asked) {
             asked = true;
             try {
-              await sleep(1500);
+              await sleep(3000);
               const c = await me.requestPairingCode(o.number);
               st.code = String(c).replace(/^(.{4})(.{4})$/, '$1-$2'); st.state = 'code';
               st.L('Código gerado: escreva-o no WhatsApp');
@@ -157,7 +158,7 @@ async function run(st, o) {
       if (connection === 'open') {
         done = true; clearTimeout(timer); st.state = 'linking'; st.L('WhatsApp ligado! A guardar a sessão...');
         const num = String(me.user?.id || '').split('@')[0].split(':')[0].replace(/\D/g, '') || o.number;
-        await sleep(4000); // deixa o WhatsApp acabar de enviar as chaves
+        await sleep(4000);
         try { st.result = await o.save(A, num, Bz); st.number = num; st.state = 'saved'; st.L('Sessão guardada (' + FORMATS[o.format] + ')'); }
         catch (e) { st.state = 'error'; st.error = 'Ligou mas não consegui guardar a sessão: ' + e.message; st.L('ERRO: ' + e.message); }
         st.active = false; end();
@@ -168,7 +169,11 @@ async function run(st, o) {
         st.L('Ligação fechou: código ' + (code ?? '?') + (msg ? ' (' + msg + ')' : ''));
         if (code === 515 && restarts < 5) { restarts++; st.L('Reinício pedido pelo WhatsApp (normal): a religar...'); return void setTimeout(() => !done && connect(), 500); }
         if (code === 401) return fail('O WhatsApp terminou a sessão.', 401);
-        if (st.state === 'starting' && retries < 2 && code !== 403) { retries++; st.L('A tentar de novo (' + retries + '/2)...'); return void setTimeout(() => !done && connect(), 3000); }
+        // CORRIGIDO ANTI-405: se for 405 PARA, não tenta de novo
+        if (code === 405) return fail('A ligação ao WhatsApp falhou (código 405).', 405);
+        if (code === 403) return fail('A ligação ao WhatsApp falhou (código 403).', 403);
+        // CORRIGIDO: só 1 retry depois de 60s, não 2x em 3s
+        if (st.state === 'starting' && retries < 1) { retries++; st.L('A tentar 1x depois de 60s...'); return void setTimeout(() => !done && connect(), 60000); }
         fail('A ligação ao WhatsApp falhou (código ' + (code ?? '?') + ').', code);
       }
     });
@@ -211,7 +216,7 @@ module.exports = function register(D) {
       begin(s.id, {
         mode, number, format: fmt,
         save: async (A, num, Bz) => {
-          await stopWait(s); // o bot não pode estar a correr enquanto se grava a sessão
+          await stopWait(s);
           writeFormat(fmt, dir, A, num, Bz);
           let started = false;
           if (s.expires > Date.now()) { try { s.fails = 0; Provider.start(s); started = true; } catch {} }
@@ -222,6 +227,5 @@ module.exports = function register(D) {
     } catch (x) { res.status(400).json({ e: x.message }); }
   });
 
-  setInterval(() => { const n = Date.now(); for (const [k, v] of S) if (!v.active && n - v.t > 30 * 60 * 1000) S.delete(k); }, 10 * 60 * 1000).unref();
+  setInterval(() => { const n = Date.now(); for (const [k, v] of S) if (!v.active && n - v.t > 30 * 60 * 1000) S.delete(k); }, 10 * 60 * 1000);
 };
-module.exports.detect = detect; module.exports.writeFormat = writeFormat; module.exports.FORMATS = FORMATS;
